@@ -46,6 +46,9 @@ Targets both **Linux x86-64** (`~205 KB` native ELF binary) and **Windows 11 x64
 
 # 3. Play!
 ./build/solaris-clash
+
+# 4. (Optional) Install into your Linux / Omarchy App Launcher (Games category)
+./scripts/install-desktop.sh
 ```
 
 ## Cross-Compiling for Windows 11 (x64)

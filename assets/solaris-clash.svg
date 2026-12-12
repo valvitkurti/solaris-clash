@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#142347"/>
+      <stop offset="65%" stop-color="#091024"/>
+      <stop offset="100%" stop-color="#050710"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffdc4a" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#3ce8ff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#3ce8ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded cosmic badge -->
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)" stroke="#38c8ff" stroke-opacity="0.65" stroke-width="2.5"/>
+
+  <!-- Subtle reactive Solaris grid -->
+  <g stroke="#2a6ca8" stroke-opacity="0.32" stroke-width="1.2" fill="none">
+    <path d="M18 36 Q64 26 110 36"/>
+    <path d="M18 64 Q64 64 110 64"/>
+    <path d="M18 92 Q64 102 110 92"/>
+    <path d="M36 18 Q26 64 36 110"/>
+    <path d="M64 18 Q64 64 64 110"/>
+    <path d="M92 18 Q102 64 92 110"/>
+  </g>
+
+  <!-- Solar shockwave halo -->
+  <circle cx="64" cy="64" r="46" fill="url(#halo)"/>
+  <circle cx="64" cy="64" r="36" fill="none" stroke="#ffd84d" stroke-opacity="0.72" stroke-width="2.2" filter="url(#glow)"/>
+
+  <!-- Twin plasma bolts -->
+  <g stroke="#68ffbe" stroke-width="3.2" stroke-linecap="round" filter="url(#glow)">
+    <line x1="78" y1="36" x2="88" y2="26"/>
+    <line x1="92" y1="50" x2="102" y2="40"/>
+  </g>
+
+  <!-- Solaris Interceptor Ship (angled NE) -->
+  <g transform="translate(60,68) rotate(-45)" filter="url(#glow)">
+    <polygon points="24,0 -16,15 -9,0 -16,-15" fill="#0d1b36" stroke="#f0faff" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="-6" y1="0" x2="13" y2="0" stroke="#ffe46b" stroke-width="2.6" stroke-linecap="round"/>
+    <polygon points="-11,5 -24,0 -11,-5" fill="#3de8ff" fill-opacity="0.85"/>
+  </g>
+
+  <!-- Floating Emerald Shard -->
+  <polygon points="34,36 40,42 34,48 28,42" fill="#4dffb4" stroke="#d8fff0" stroke-width="1.2" filter="url(#glow)"/>
+</svg>

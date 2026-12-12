@@ -2,7 +2,7 @@
 
 ## Overview
 - **Project:** `solaris-clash`
-- **Repository:** `https://github.com/valvitkurti/solaris-clash` (pending remote creation)
+- **Repository:** `https://github.com/valvitkurti/solaris-clash` (private)
 - **Goal:** Solaris Clash — a neon twin-stick sci-fi arcade arena shooter written in [Lexell](https://github.com/busterwood/lexell) using SDL3 hardware-accelerated 2D rendering and procedural synth audio, targeting both Linux x86-64 and Windows 11 x64.
 
 ## Isolation & Environment

@@ -1,0 +1,190 @@
+// math2d: 2D vectors, colors, deterministic PRNG, and geometry helpers.
+
+import "math"
+
+pub const PI: float = math.PI
+pub const TAU: float = math.TAU
+
+pub type Vec2 = value record {
+    pub x: float
+    pub y: float
+}
+
+pub fn vec2(x: float, y: float): Vec2 {
+    return Vec2{x: x, y: y}
+}
+
+pub fn vec2FromAngle(a: float): Vec2 {
+    return Vec2{x: a.cos(), y: a.sin()}
+}
+
+pub fn (a: Vec2) add(b: Vec2): Vec2 {
+    return Vec2{x: a.x + b.x, y: a.y + b.y}
+}
+
+pub fn (a: Vec2) sub(b: Vec2): Vec2 {
+    return Vec2{x: a.x - b.x, y: a.y - b.y}
+}
+
+pub fn (a: Vec2) scale(s: float): Vec2 {
+    return Vec2{x: a.x * s, y: a.y * s}
+}
+
+pub fn (a: Vec2) dot(b: Vec2): float {
+    return a.x * b.x + a.y * b.y
+}
+
+pub fn (a: Vec2) lenSq(): float {
+    return a.x * a.x + a.y * a.y
+}
+
+pub fn (a: Vec2) len(): float {
+    return (a.x * a.x + a.y * a.y).sqrt()
+}
+
+pub fn (a: Vec2) norm(): Vec2 {
+    let l = a.len()
+    if l < 1.0e-6f { return Vec2{x: 0.0f, y: 0.0f} }
+    return Vec2{x: a.x / l, y: a.y / l}
+}
+
+pub fn (a: Vec2) rot(rad: float): Vec2 {
+    let c = rad.cos()
+    let s = rad.sin()
+    return Vec2{x: a.x * c - a.y * s, y: a.x * s + a.y * c}
+}
+
+pub fn (a: Vec2) angle(): float {
+    return a.y.atan2(a.x)
+}
+
+pub fn distSq(a: Vec2, b: Vec2): float {
+    let dx = a.x - b.x
+    let dy = a.y - b.y
+    return dx * dx + dy * dy
+}
+
+pub fn dist(a: Vec2, b: Vec2): float {
+    return distSq(a, b).sqrt()
+}
+
+pub fn clamp(x: float, lo: float, hi: float): float {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    return x
+}
+
+pub fn clampInt(x: int, lo: int, hi: int): int {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    return x
+}
+
+pub fn lerp(a: float, b: float, t: float): float {
+    return a + (b - a) * t
+}
+
+pub fn wrapAngle(a: float): float {
+    var x = a
+    while x > PI { x -= TAU }
+    while x < -PI { x += TAU }
+    return x
+}
+
+pub fn approachAngle(cur: float, target: float, maxStep: float): float {
+    let d = wrapAngle(target - cur)
+    if d.abs() <= maxStep { return target }
+    if d > 0.0f { return cur + maxStep }
+    return cur - maxStep
+}
+
+// ---------------------------------------------------------------- Color
+
+pub type Color = value record {
+    pub r: float
+    pub g: float
+    pub b: float
+    pub a: float
+}
+
+pub fn rgb(r: float, g: float, b: float): Color {
+    return Color{r: r, g: g, b: b, a: 1.0f}
+}
+
+pub fn rgba(r: float, g: float, b: float, a: float): Color {
+    return Color{r: r, g: g, b: b, a: a}
+}
+
+pub fn (c: Color) withAlpha(a: float): Color {
+    return Color{r: c.r, g: c.g, b: c.b, a: clamp(a, 0.0f, 1.0f)}
+}
+
+pub fn (c: Color) brighten(s: float): Color {
+    return Color{
+        r: clamp(c.r * s, 0.0f, 1.0f),
+        g: clamp(c.g * s, 0.0f, 1.0f),
+        b: clamp(c.b * s, 0.0f, 1.0f),
+        a: c.a
+    }
+}
+
+pub fn lerpColor(a: Color, b: Color, t: float): Color {
+    let u = clamp(t, 0.0f, 1.0f)
+    return Color{
+        r: lerp(a.r, b.r, u),
+        g: lerp(a.g, b.g, u),
+        b: lerp(a.b, b.b, u),
+        a: lerp(a.a, b.a, u)
+    }
+}
+
+// Hue in [0, 1), sat & val in [0, 1].
+pub fn hsv(h: float, s: float, v: float, a: float): Color {
+    let hh = (h - h.floor()) * 6.0f
+    let sector = int(hh.floor()) % 6
+    let f = hh - hh.floor()
+    let p = v * (1.0f - s)
+    let q = v * (1.0f - s * f)
+    let t = v * (1.0f - s * (1.0f - f))
+    if sector == 0 { return rgba(v, t, p, a) }
+    if sector == 1 { return rgba(q, v, p, a) }
+    if sector == 2 { return rgba(p, v, t, a) }
+    if sector == 3 { return rgba(p, q, v, a) }
+    if sector == 4 { return rgba(t, p, v, a) }
+    return rgba(v, p, q, a)
+}
+
+// ---------------------------------------------------------------- PRNG
+
+pub type Rng = value record {
+    pub state: u64
+}
+
+pub fn newRng(seed: u64): Rng {
+    let s = if seed == u64(0) { u64(0x5e3779b97f4a7c15) } else { seed }
+    return Rng{state: s}
+}
+
+pub fn (r: mut &Rng) nextU64(): u64 {
+    var x = r.state
+    x = x ^ (x >> 12)
+    x = x ^ (x << 25)
+    x = x ^ (x >> 27)
+    r.state = x
+    return x *% u64(0x2545f4914f6cdd1d)
+}
+
+pub fn (r: mut &Rng) nextFloat(): float {
+    let v = (r.nextU64() >> 11) & u64(0x1fffffffffffff)
+    return float(v) / 9007199254740992.0f
+}
+
+pub fn (r: mut &Rng) range(lo: float, hi: float): float {
+    return lo + (hi - lo) * r.nextFloat()
+}
+
+pub fn (r: mut &Rng) rangeInt(lo: int, hi: int): int {
+    if hi <= lo { return lo }
+    let span = u64(hi - lo)
+    return lo + int(r.nextU64() % span)
+}

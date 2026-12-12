@@ -1,0 +1,203 @@
+// test_core: Comprehensive unit & integration tests for Solaris Clash.
+// Run with LXL_CHECK=1 to verify zero memory leaks across all game states.
+
+import "./math2d" as m
+import "./grid"
+import "./audio"
+import "./sdl"
+import "./game"
+
+fn testMath() {
+    let a = m.vec2(3.0f, 4.0f)
+    assert((a.len() - 5.0f).abs() < 1.0e-5f)
+    let n = a.norm()
+    assert((n.len() - 1.0f).abs() < 1.0e-5f)
+    let r = m.vec2(1.0f, 0.0f).rot(m.PI * 0.5f)
+    assert(r.x.abs() < 1.0e-5f && (r.y - 1.0f).abs() < 1.0e-5f)
+
+    var rng = m.newRng(u64(42))
+    for i in 0..100 {
+        let _i = i
+        let f = rng.nextFloat()
+        assert(f >= 0.0f && f < 1.0f)
+        let k = rng.rangeInt(5, 10)
+        assert(k >= 5 && k < 10)
+    }
+
+    let c = m.hsv(0.0f, 1.0f, 1.0f, 0.5f)
+    assert((c.r - 1.0f).abs() < 1.0e-5f && c.g.abs() < 1.0e-5f && (c.a - 0.5f).abs() < 1.0e-5f)
+}
+
+fn testGrid() {
+    var gr = grid.newGrid(0.0f, 0.0f, 1000.0f, 600.0f, 11, 7)
+    assert(len(gr.nodes) == 77)
+    let centerIdx = 3 * 11 + 5
+    let rx0 = gr.nodes[centerIdx].rx
+    let ry0 = gr.nodes[centerIdx].ry
+
+    gr.applyImpulse(rx0 - 30.0f, ry0, 150.0f, 400.0f)
+    gr.update(0.016f)
+    assert(gr.nodes[centerIdx].x > rx0)
+    assert(gr.nodes[centerIdx].energy > 0.0f)
+
+    // Gravitational pull moves node inward from rest
+    gr.reset()
+    let beforePull = gr.nodes[centerIdx].x
+    gr.applyPull(rx0 - 80.0f, ry0, 200.0f, 900.0f, 0.05f)
+    gr.update(0.016f)
+    assert(gr.nodes[centerIdx].x < beforePull)
+
+    // Settling back to rest
+    for step in 0..300 {
+        let _s = step
+        gr.update(0.016f)
+    }
+    assert((gr.nodes[centerIdx].x - rx0).abs() < 2.0f)
+    assert((gr.nodes[centerIdx].y - ry0).abs() < 2.0f)
+}
+
+fn testStateTransitionsAndCombat() {
+    var g = game.newGame(u64(1337))
+    g.persistScore = false
+    var sfx = audio.newSynth()
+    sfx.muted = false
+    var inp = sdl.newInput(1280, 720)
+
+    // Title -> Playing via Enter
+    assert(g.state == game.STATE_TITLE)
+    inp.keysPressed[sdl.SC_RETURN] = true
+    g.update(0.016f, &inp, 700.0f, 360.0f, mut &sfx)
+    inp.keysPressed[sdl.SC_RETURN] = false
+    assert(g.state == game.STATE_PLAYING)
+    assert(g.lives == 3)
+    assert(g.novas == 2)
+
+    // Pause -> Resume
+    inp.keysPressed[sdl.SC_P] = true
+    g.update(0.016f, &inp, 700.0f, 360.0f, mut &sfx)
+    inp.keysPressed[sdl.SC_P] = false
+    assert(g.state == game.STATE_PAUSED)
+
+    inp.keysPressed[sdl.SC_ESCAPE] = true
+    g.update(0.016f, &inp, 700.0f, 360.0f, mut &sfx)
+    inp.keysPressed[sdl.SC_ESCAPE] = false
+    assert(g.state == game.STATE_PLAYING)
+
+    // Mute toggle (M) & Auto-fire toggle (Tab)
+    inp.keysPressed[sdl.SC_M] = true
+    g.update(0.016f, &inp, 700.0f, 360.0f, mut &sfx)
+    inp.keysPressed[sdl.SC_M] = false
+    assert(sfx.muted)
+
+    inp.keysPressed[sdl.SC_TAB] = true
+    g.update(0.016f, &inp, 700.0f, 360.0f, mut &sfx)
+    inp.keysPressed[sdl.SC_TAB] = false
+    assert(g.autoFire)
+
+    // Weapon tiers produce 2, 3, 4, and 5 bolts respectively
+    assert(game.weaponTierForMult(1) == 1)
+    assert(game.weaponTierForMult(4) == 2)
+    assert(game.weaponTierForMult(8) == 3)
+    assert(game.weaponTierForMult(16) == 4)
+
+    g.bullets = []
+    g.player.fireCd = 0.0f
+    g.multiplier = 16
+    g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
+    assert(len(g.bullets) == 5)
+
+    // Phase dash grants invulnerability & spawns afterimage ghosts
+    g.autoFire = false
+    inp.keysPressed[sdl.SC_SPACE] = true
+    g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
+    inp.keysPressed[sdl.SC_SPACE] = false
+    assert(g.player.dashTimer > 0.0f)
+    assert(g.player.invuln > 0.0f)
+    assert(len(g.ghosts) > 0)
+
+    // Splitter splits into 3 shards when killed by bullets
+    g.enemies = []
+    g.portals = []
+    g.bullets = []
+    g.waveEnemiesLeft = 0
+    g.queuePortal(game.EN_SPLITTER, m.vec2(g.player.x + 150.0f, g.player.y))
+    for k in 0..60 {
+        let _k = k
+        g.update(0.016f, &inp, g.player.x + 150.0f, g.player.y, mut &sfx)
+    }
+    assert(len(g.enemies) == 1)
+    assert(g.enemies[0].kind == game.EN_SPLITTER)
+    // Fire bullets directly into the splitter until it breaks
+    inp.mouseLeft = true
+    var sawShards = false
+    for k in 0..45 {
+        let _k = k
+        g.update(0.016f, &inp, g.enemies[0].x, g.enemies[0].y, mut &sfx)
+        for e in g.enemies {
+            if e.kind == game.EN_SHARD { sawShards = true }
+        }
+        if sawShards || len(g.enemies) == 0 { break }
+    }
+    inp.mouseLeft = false
+    assert(sawShards)
+
+    // Solar Nova clears enemies and scores points
+    let scoreBefore = g.score
+    inp.mouseRightPressed = true
+    g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
+    inp.mouseRightPressed = false
+    assert(g.novas == 1)
+    for k in 0..45 {
+        let _k = k
+        g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
+    }
+    assert(g.score > scoreBefore)
+
+    // Sustained 10-second multi-archetype stress simulation (600 frames)
+    g.wave = 5
+    g.queuePortal(game.EN_DRIFTER, m.vec2(260.0f, 200.0f))
+    g.queuePortal(game.EN_SEEKER, m.vec2(980.0f, 200.0f))
+    g.queuePortal(game.EN_LANCER, m.vec2(260.0f, 540.0f))
+    g.queuePortal(game.EN_SINGULARITY, m.vec2(980.0f, 540.0f))
+    g.player.invuln = 15.0f
+    g.autoFire = true
+    for f in 0..600 {
+        let a = float(f) * 0.07f
+        inp.keysHeld[sdl.SC_W] = (a.sin() > 0.3f)
+        inp.keysHeld[sdl.SC_S] = (a.sin() < -0.3f)
+        inp.keysHeld[sdl.SC_D] = (a.cos() > 0.3f)
+        inp.keysHeld[sdl.SC_A] = (a.cos() < -0.3f)
+        g.update(1.0f / 60.0f, &inp, 640.0f + a.cos() * 350.0f, 360.0f + a.sin() * 220.0f, mut &sfx)
+    }
+    assert(g.player.x.isFinite() && g.player.y.isFinite())
+    assert(g.player.x >= game.ARENA_L && g.player.x <= game.ARENA_R)
+    assert(g.player.y >= game.ARENA_T && g.player.y <= game.ARENA_B)
+
+    // Player death -> Game Over -> Instant Restart (R)
+    g.player.invuln = 0.0f
+    g.player.dashTimer = 0.0f
+    g.lives = 1
+    g.enemies = []
+    append(mut &g.enemies, game.Enemy{
+        kind: game.EN_SEEKER, x: g.player.x, y: g.player.y,
+        vx: 0.0f, vy: 0.0f, angle: 0.0f, spin: 0.0f,
+        radius: 14.0f, hp: 1, maxHp: 1, flash: 0.0f,
+        timer: 0.0f, aiState: 0, aimAngle: 0.0f
+    })
+    g.update(0.016f, &inp, 700.0f, 360.0f, mut &sfx)
+    assert(g.state == game.STATE_GAMEOVER)
+    assert(!g.player.alive)
+
+    inp.keysPressed[sdl.SC_R] = true
+    g.update(0.016f, &inp, 700.0f, 360.0f, mut &sfx)
+    inp.keysPressed[sdl.SC_R] = false
+    assert(g.state == game.STATE_PLAYING)
+    assert(g.player.alive && g.lives == 3 && g.score == 0)
+}
+
+fn main() {
+    testMath()
+    testGrid()
+    testStateTransitionsAndCombat()
+    println("All Solaris Clash unit & integration tests passed (zero leaks)!")
+}

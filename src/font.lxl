@@ -1,0 +1,314 @@
+// font: Crisp glowing vector stroke font for arcade HUD and title screens.
+// Zero external font assets required; renders directly into an sdl.Batch.
+
+import "./math2d" as m
+import "./sdl"
+
+fn seg(b: mut &sdl.Batch, ox: float, oy: float, w: float, h: float, x0: float, y0: float, x1: float, y1: float, thick: float, c: m.Color, glow: bool) {
+    let ax = ox + x0 * w
+    let ay = oy + y0 * h
+    let bx = ox + x1 * w
+    let by = oy + y1 * h
+    if glow {
+        b.glowLine(ax, ay, bx, by, thick, c)
+    } else {
+        b.line(ax, ay, bx, by, thick, c)
+    }
+}
+
+fn drawGlyph(b: mut &sdl.Batch, ch: byte, x: float, y: float, w: float, h: float, thick: float, c: m.Color, glow: bool) {
+    var k = ch
+    if k >= 'a' && k <= 'z' { k = byte(int(k) - 32) }
+
+    if k == '0' {
+        seg(b, x, y, w, h, 0.1f, 0.0f, 0.9f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.9f, 0.0f, 1.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.15f, 1.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.85f, 0.9f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.9f, 1.0f, 0.1f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.1f, 1.0f, 0.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.85f, 0.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.15f, 0.1f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 0.85f, 0.85f, 0.15f, thick, c, glow)
+    } else if k == '1' {
+        seg(b, x, y, w, h, 0.25f, 0.2f, 0.55f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.55f, 0.0f, 0.55f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 1.0f, 0.9f, 1.0f, thick, c, glow)
+    } else if k == '2' {
+        seg(b, x, y, w, h, 0.0f, 0.18f, 0.2f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.2f, 0.0f, 0.85f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 0.0f, 1.0f, 0.18f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.18f, 1.0f, 0.42f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.42f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 1.0f, 1.0f, 1.0f, thick, c, glow)
+    } else if k == '3' {
+        seg(b, x, y, w, h, 0.05f, 0.0f, 0.9f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.9f, 0.0f, 1.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.15f, 1.0f, 0.42f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.42f, 0.85f, 0.5f, thick, c, glow)
+        seg(b, x, y, w, h, 0.3f, 0.5f, 0.85f, 0.5f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 0.5f, 1.0f, 0.58f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.58f, 1.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.85f, 0.9f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.9f, 1.0f, 0.05f, 1.0f, thick, c, glow)
+    } else if k == '4' {
+        seg(b, x, y, w, h, 0.75f, 0.0f, 0.0f, 0.62f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.62f, 1.0f, 0.62f, thick, c, glow)
+        seg(b, x, y, w, h, 0.75f, 0.0f, 0.75f, 1.0f, thick, c, glow)
+    } else if k == '5' {
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.05f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.05f, 0.0f, 0.05f, 0.46f, thick, c, glow)
+        seg(b, x, y, w, h, 0.05f, 0.46f, 0.85f, 0.46f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 0.46f, 1.0f, 0.6f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.6f, 1.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.85f, 0.85f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 1.0f, 0.05f, 1.0f, thick, c, glow)
+    } else if k == '6' {
+        seg(b, x, y, w, h, 0.9f, 0.0f, 0.15f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 0.0f, 0.0f, 0.2f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.2f, 0.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.85f, 0.15f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 1.0f, 0.85f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 1.0f, 1.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.85f, 1.0f, 0.58f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.58f, 0.85f, 0.48f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 0.48f, 0.0f, 0.48f, thick, c, glow)
+    } else if k == '7' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 1.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.35f, 1.0f, thick, c, glow)
+    } else if k == '8' {
+        seg(b, x, y, w, h, 0.15f, 0.0f, 0.85f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 0.0f, 1.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.15f, 1.0f, 0.42f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.42f, 0.85f, 0.5f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 0.5f, 0.85f, 0.5f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 0.5f, 0.0f, 0.42f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.42f, 0.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.15f, 0.15f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 0.5f, 1.0f, 0.58f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.58f, 1.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.85f, 0.85f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 1.0f, 0.15f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 1.0f, 0.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.85f, 0.0f, 0.58f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.58f, 0.15f, 0.5f, thick, c, glow)
+    } else if k == '9' {
+        seg(b, x, y, w, h, 1.0f, 0.5f, 0.15f, 0.5f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 0.5f, 0.0f, 0.38f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.38f, 0.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.15f, 0.15f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 0.0f, 0.85f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 0.0f, 1.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.15f, 1.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.85f, 0.85f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 1.0f, 0.1f, 1.0f, thick, c, glow)
+    } else if k == 'A' {
+        seg(b, x, y, w, h, 0.0f, 1.0f, 0.5f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.0f, 1.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 0.66f, 0.82f, 0.66f, thick, c, glow)
+    } else if k == 'B' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.78f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.78f, 0.0f, 0.95f, 0.14f, thick, c, glow)
+        seg(b, x, y, w, h, 0.95f, 0.14f, 0.95f, 0.36f, thick, c, glow)
+        seg(b, x, y, w, h, 0.95f, 0.36f, 0.78f, 0.48f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.48f, 0.78f, 0.48f, thick, c, glow)
+        seg(b, x, y, w, h, 0.78f, 0.48f, 1.0f, 0.62f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.62f, 1.0f, 0.86f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.86f, 0.82f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 1.0f, 0.0f, 1.0f, thick, c, glow)
+    } else if k == 'C' {
+        seg(b, x, y, w, h, 1.0f, 0.16f, 0.82f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.0f, 0.18f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 0.0f, 0.0f, 0.2f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.2f, 0.0f, 0.8f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.8f, 0.18f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 1.0f, 0.82f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 1.0f, 1.0f, 0.84f, thick, c, glow)
+    } else if k == 'D' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.72f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.72f, 0.0f, 1.0f, 0.25f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.25f, 1.0f, 0.75f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.75f, 0.72f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.72f, 1.0f, 0.0f, 1.0f, thick, c, glow)
+    } else if k == 'E' {
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.5f, 0.8f, 0.5f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 1.0f, 1.0f, 1.0f, thick, c, glow)
+    } else if k == 'F' {
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.5f, 0.8f, 0.5f, thick, c, glow)
+    } else if k == 'G' {
+        seg(b, x, y, w, h, 1.0f, 0.16f, 0.82f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.0f, 0.18f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 0.0f, 0.0f, 0.2f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.2f, 0.0f, 0.8f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.8f, 0.18f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 1.0f, 0.85f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.85f, 1.0f, 1.0f, 0.84f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.84f, 1.0f, 0.52f, thick, c, glow)
+        seg(b, x, y, w, h, 0.52f, 0.52f, 1.0f, 0.52f, thick, c, glow)
+    } else if k == 'H' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.0f, 1.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.5f, 1.0f, 0.5f, thick, c, glow)
+    } else if k == 'I' {
+        seg(b, x, y, w, h, 0.15f, 0.0f, 0.85f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.0f, 0.5f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.15f, 1.0f, 0.85f, 1.0f, thick, c, glow)
+    } else if k == 'J' {
+        seg(b, x, y, w, h, 0.2f, 0.0f, 1.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.8f, 0.0f, 0.8f, 0.82f, thick, c, glow)
+        seg(b, x, y, w, h, 0.8f, 0.82f, 0.6f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.6f, 1.0f, 0.18f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 1.0f, 0.0f, 0.8f, thick, c, glow)
+    } else if k == 'K' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.05f, 0.52f, thick, c, glow)
+        seg(b, x, y, w, h, 0.25f, 0.42f, 1.0f, 1.0f, thick, c, glow)
+    } else if k == 'L' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 1.0f, 1.0f, 1.0f, thick, c, glow)
+    } else if k == 'M' {
+        seg(b, x, y, w, h, 0.0f, 1.0f, 0.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.5f, 0.55f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.55f, 1.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.0f, 1.0f, 1.0f, thick, c, glow)
+    } else if k == 'N' {
+        seg(b, x, y, w, h, 0.0f, 1.0f, 0.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 1.0f, 1.0f, 0.0f, thick, c, glow)
+    } else if k == 'O' {
+        seg(b, x, y, w, h, 0.18f, 0.0f, 0.82f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.0f, 1.0f, 0.18f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.18f, 1.0f, 0.82f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.82f, 0.82f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 1.0f, 0.18f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 1.0f, 0.0f, 0.82f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.82f, 0.0f, 0.18f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.18f, 0.18f, 0.0f, thick, c, glow)
+    } else if k == 'P' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.82f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.0f, 1.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.15f, 1.0f, 0.4f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.4f, 0.82f, 0.54f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.54f, 0.0f, 0.54f, thick, c, glow)
+    } else if k == 'Q' {
+        seg(b, x, y, w, h, 0.18f, 0.0f, 0.82f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.0f, 1.0f, 0.18f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.18f, 1.0f, 0.82f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.82f, 0.82f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 1.0f, 0.18f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 1.0f, 0.0f, 0.82f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.82f, 0.0f, 0.18f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.18f, 0.18f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.62f, 0.68f, 1.05f, 1.05f, thick, c, glow)
+    } else if k == 'R' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.82f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.0f, 1.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.15f, 1.0f, 0.38f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.38f, 0.82f, 0.52f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 0.52f, 0.0f, 0.52f, thick, c, glow)
+        seg(b, x, y, w, h, 0.52f, 0.52f, 1.0f, 1.0f, thick, c, glow)
+    } else if k == 'S' {
+        seg(b, x, y, w, h, 1.0f, 0.14f, 0.84f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.84f, 0.0f, 0.16f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.16f, 0.0f, 0.0f, 0.15f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.15f, 0.0f, 0.36f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.36f, 0.16f, 0.48f, thick, c, glow)
+        seg(b, x, y, w, h, 0.16f, 0.48f, 0.84f, 0.52f, thick, c, glow)
+        seg(b, x, y, w, h, 0.84f, 0.52f, 1.0f, 0.64f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.64f, 1.0f, 0.85f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.85f, 0.84f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.84f, 1.0f, 0.16f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.16f, 1.0f, 0.0f, 0.86f, thick, c, glow)
+    } else if k == 'T' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 1.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.0f, 0.5f, 1.0f, thick, c, glow)
+    } else if k == 'U' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.0f, 0.82f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 0.82f, 0.18f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 1.0f, 0.82f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 1.0f, 1.0f, 0.82f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.82f, 1.0f, 0.0f, thick, c, glow)
+    } else if k == 'V' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.5f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 1.0f, 1.0f, 0.0f, thick, c, glow)
+    } else if k == 'W' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.18f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.18f, 1.0f, 0.5f, 0.45f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.45f, 0.82f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.82f, 1.0f, 1.0f, 0.0f, thick, c, glow)
+    } else if k == 'X' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+    } else if k == 'Y' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 0.5f, 0.52f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.5f, 0.52f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.52f, 0.5f, 1.0f, thick, c, glow)
+    } else if k == 'Z' {
+        seg(b, x, y, w, h, 0.0f, 0.0f, 1.0f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 1.0f, 0.0f, 0.0f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.0f, 1.0f, 1.0f, 1.0f, thick, c, glow)
+    } else if k == '-' {
+        seg(b, x, y, w, h, 0.15f, 0.5f, 0.85f, 0.5f, thick, c, glow)
+    } else if k == '+' {
+        seg(b, x, y, w, h, 0.15f, 0.5f, 0.85f, 0.5f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.2f, 0.5f, 0.8f, thick, c, glow)
+    } else if k == '/' {
+        seg(b, x, y, w, h, 0.1f, 1.0f, 0.9f, 0.0f, thick, c, glow)
+    } else if k == ':' {
+        seg(b, x, y, w, h, 0.5f, 0.24f, 0.5f, 0.34f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.68f, 0.5f, 0.78f, thick, c, glow)
+    } else if k == '.' {
+        seg(b, x, y, w, h, 0.45f, 0.9f, 0.55f, 1.0f, thick, c, glow)
+    } else if k == '!' {
+        seg(b, x, y, w, h, 0.5f, 0.0f, 0.5f, 0.68f, thick, c, glow)
+        seg(b, x, y, w, h, 0.5f, 0.88f, 0.5f, 1.0f, thick, c, glow)
+    } else if k == '[' {
+        seg(b, x, y, w, h, 0.7f, 0.0f, 0.3f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.3f, 0.0f, 0.3f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.3f, 1.0f, 0.7f, 1.0f, thick, c, glow)
+    } else if k == ']' {
+        seg(b, x, y, w, h, 0.3f, 0.0f, 0.7f, 0.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.7f, 0.0f, 0.7f, 1.0f, thick, c, glow)
+        seg(b, x, y, w, h, 0.7f, 1.0f, 0.3f, 1.0f, thick, c, glow)
+    }
+}
+
+pub fn textWidth(s: &str, size: float): float {
+    let n = len(s)
+    if n <= 0 { return 0.0f }
+    let cw = size * 0.62f
+    let gap = size * 0.24f
+    return float(n) * cw + float(n - 1) * gap
+}
+
+pub fn drawText(b: mut &sdl.Batch, s: &str, x: float, y: float, size: float, c: m.Color, glow: bool) {
+    let cw = size * 0.62f
+    let step = cw + size * 0.24f
+    let thick = max(1.4f, size * 0.11f)
+    var cx = x
+    for i in 0..len(s) {
+        let ch = s[i]
+        if ch != ' ' {
+            drawGlyph(b, ch, cx, y, cw, size, thick, c, glow)
+        }
+        cx += step
+    }
+}
+
+pub fn drawCentered(b: mut &sdl.Batch, s: &str, cx: float, y: float, size: float, c: m.Color, glow: bool) {
+    let w = textWidth(s, size)
+    drawText(b, s, cx - w * 0.5f, y, size, c, glow)
+}
+
+pub fn drawRight(b: mut &sdl.Batch, s: &str, rightX: float, y: float, size: float, c: m.Color, glow: bool) {
+    let w = textWidth(s, size)
+    drawText(b, s, rightX - w, y, size, c, glow)
+}

@@ -1,0 +1,12 @@
+# Pin per-project runtimes here so this repo stays isolated from other projects.
+# Uncomment what this project needs and run `mise install` inside the project folder.
+
+[tools]
+# node = "22"
+# python = "3.13"
+# uv = "latest"
+# go = "1.24"
+
+[env]
+# Load project-local environment variables automatically when entering this folder:
+_.file = ".env"

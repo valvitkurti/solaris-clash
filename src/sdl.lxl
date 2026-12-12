@@ -1,0 +1,492 @@
+// sdl: Cross-platform SDL3 window, hardware 2D renderer, batched geometry,
+// input events, and push-audio stream (Linux libSDL3.so + Windows SDL3.dll).
+
+import "ffi"
+import "math"
+import "./math2d" as m
+
+// ---------------------------------------------------------------- SDL3 externs
+
+extern "SDL3" fn SDL_Init(flags: u32): bool
+extern "SDL3" fn SDL_Quit()
+extern "SDL3" fn SDL_GetError(): str
+extern "SDL3" fn SDL_CreateWindow(title: &str, w: i32, h: i32, flags: u64): ptr
+extern "SDL3" fn SDL_DestroyWindow(win: ptr)
+extern "SDL3" fn SDL_ShowWindow(win: ptr)
+extern "SDL3" fn SDL_SetWindowTitle(win: ptr, title: &str): bool
+extern "SDL3" fn SDL_GetWindowSize(win: ptr, w: ptr, h: ptr): bool
+extern "SDL3" fn SDL_GetWindowSizeInPixels(win: ptr, w: ptr, h: ptr): bool
+extern "SDL3" fn SDL_GetWindowFlags(win: ptr): u64
+extern "SDL3" fn SDL_SetWindowFullscreen(win: ptr, fullscreen: bool): bool
+
+extern "SDL3" fn SDL_CreateRenderer(win: ptr, name: ptr): ptr
+extern "SDL3" fn SDL_DestroyRenderer(ren: ptr)
+extern "SDL3" fn SDL_SetRenderVSync(ren: ptr, vsync: i32): bool
+extern "SDL3" fn SDL_SetRenderDrawColor(ren: ptr, r: byte, g: byte, b: byte, a: byte): bool
+extern "SDL3" fn SDL_SetRenderDrawBlendMode(ren: ptr, mode: u32): bool
+extern "SDL3" fn SDL_RenderClear(ren: ptr): bool
+extern "SDL3" fn SDL_RenderPresent(ren: ptr): bool
+extern "SDL3" fn SDL_RenderGeometry(ren: ptr, tex: ptr, verts: &[i32], nVerts: i32, indices: ptr, nIndices: i32): bool
+extern "SDL3" fn SDL_RenderReadPixels(ren: ptr, rect: ptr): ptr
+extern "SDL3" fn SDL_SaveBMP(surf: ptr, path: &str): bool
+extern "SDL3" fn SDL_DestroySurface(surf: ptr)
+
+extern "SDL3" fn SDL_PollEvent(ev: ptr): bool
+extern "SDL3" fn SDL_HideCursor(): bool
+extern "SDL3" fn SDL_ShowCursor(): bool
+
+extern "SDL3" fn SDL_GetTicksNS(): u64
+extern "SDL3" fn SDL_Delay(ms: u32)
+
+extern "SDL3" fn SDL_OpenAudioDeviceStream(devid: u32, spec: ptr, cb: ptr, userdata: ptr): ptr
+extern "SDL3" fn SDL_ResumeAudioStreamDevice(stream: ptr): bool
+extern "SDL3" fn SDL_PutAudioStreamData(stream: ptr, buf: &[i32], lenBytes: i32): bool
+extern "SDL3" fn SDL_GetAudioStreamQueued(stream: ptr): i32
+extern "SDL3" fn SDL_DestroyAudioStream(stream: ptr)
+
+// ---------------------------------------------------------------- constants
+
+const SDL_INIT_AUDIO: u32 = 0x10
+const SDL_INIT_VIDEO: u32 = 0x20
+
+const SDL_WINDOW_FULLSCREEN: u64 = 0x1
+const SDL_WINDOW_RESIZABLE: u64 = 0x20
+const SDL_WINDOW_HIGH_PIXEL_DENSITY: u64 = 0x2000
+
+const SDL_EVENT_QUIT = 0x100
+const SDL_EVENT_WINDOW_RESIZED = 0x206
+const SDL_EVENT_WINDOW_CLOSE = 0x210
+const SDL_EVENT_KEY_DOWN = 0x300
+const SDL_EVENT_KEY_UP = 0x301
+const SDL_EVENT_MOUSE_MOTION = 0x400
+const SDL_EVENT_MOUSE_BUTTON_DOWN = 0x401
+const SDL_EVENT_MOUSE_BUTTON_UP = 0x402
+
+pub const BLEND_NONE: u32 = 0
+pub const BLEND_ALPHA: u32 = 1
+pub const BLEND_ADD: u32 = 2
+
+const SDL_AUDIO_F32: u32 = 0x8120
+const SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK: u32 = 0xffffffff
+
+// SDL3 scancodes (verified against SDL_scancode.h)
+pub const SC_A = 4
+pub const SC_D = 7
+pub const SC_E = 8
+pub const SC_M = 16
+pub const SC_P = 19
+pub const SC_R = 21
+pub const SC_S = 22
+pub const SC_W = 26
+pub const SC_RETURN = 40
+pub const SC_ESCAPE = 41
+pub const SC_TAB = 43
+pub const SC_SPACE = 44
+pub const SC_F11 = 68
+pub const SC_RIGHT = 79
+pub const SC_LEFT = 80
+pub const SC_DOWN = 81
+pub const SC_UP = 82
+pub const SC_LSHIFT = 225
+pub const SC_RSHIFT = 229
+
+const NUM_KEYS = 512
+
+// ---------------------------------------------------------------- Input state
+
+pub type Input = record {
+    pub keysHeld: []bool
+    pub keysPressed: []bool
+    pub mouseX: float
+    pub mouseY: float
+    pub mouseLeft: bool
+    pub mouseRight: bool
+    pub mouseLeftPressed: bool
+    pub mouseRightPressed: bool
+    pub quit: bool
+    pub winW: int
+    pub winH: int
+    pub pxW: int
+    pub pxH: int
+    pub resized: bool
+}
+
+pub fn newInput(w: int, h: int): Input {
+    return Input{
+        keysHeld: array(NUM_KEYS, false),
+        keysPressed: array(NUM_KEYS, false),
+        mouseX: float(w) * 0.5f,
+        mouseY: float(h) * 0.5f,
+        mouseLeft: false,
+        mouseRight: false,
+        mouseLeftPressed: false,
+        mouseRightPressed: false,
+        quit: false,
+        winW: w,
+        winH: h,
+        pxW: w,
+        pxH: h,
+        resized: false
+    }
+}
+
+pub fn (inp: mut &Input) beginFrame() {
+    for i in 0..NUM_KEYS { inp.keysPressed[i] = false }
+    inp.mouseLeftPressed = false
+    inp.mouseRightPressed = false
+    inp.resized = false
+}
+
+pub fn (inp: &Input) held(sc: int): bool {
+    if sc < 0 || sc >= NUM_KEYS { return false }
+    return inp.keysHeld[sc]
+}
+
+pub fn (inp: &Input) pressed(sc: int): bool {
+    if sc < 0 || sc >= NUM_KEYS { return false }
+    return inp.keysPressed[sc]
+}
+
+// ---------------------------------------------------------------- Window / App
+
+pub type App = record {
+    win: ptr
+    ren: ptr
+    audio: ptr
+    evBuf: ffi.Mem
+    wBuf: ffi.Mem
+    hBuf: ffi.Mem
+    inited: bool
+    pub hasAudio: bool
+}
+
+pub fn (a: mut &App) drop() {
+    if !isNull(a.audio) {
+        SDL_DestroyAudioStream(a.audio)
+        a.audio = nullPtr()
+    }
+    if !isNull(a.ren) {
+        SDL_DestroyRenderer(a.ren)
+        a.ren = nullPtr()
+    }
+    if !isNull(a.win) {
+        SDL_DestroyWindow(a.win)
+        a.win = nullPtr()
+    }
+    if a.inited {
+        SDL_Quit()
+        a.inited = false
+    }
+}
+
+pub fn initApp(title: &str, w: int, h: int, enableAudio: bool): Result[App, str] {
+    var flags: u32 = SDL_INIT_VIDEO
+    if enableAudio { flags = flags | SDL_INIT_AUDIO }
+    if !SDL_Init(flags) {
+        // Fallback to video-only if audio device initialization fails
+        if !enableAudio || !SDL_Init(SDL_INIT_VIDEO) {
+            return Err("SDL_Init failed: " + SDL_GetError())
+        }
+    }
+    let wflags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
+    let win = SDL_CreateWindow(title, i32(w), i32(h), wflags)
+    if isNull(win) {
+        SDL_Quit()
+        return Err("SDL_CreateWindow failed: " + SDL_GetError())
+    }
+    let ren = SDL_CreateRenderer(win, nullPtr())
+    if isNull(ren) {
+        SDL_DestroyWindow(win)
+        SDL_Quit()
+        return Err("SDL_CreateRenderer failed: " + SDL_GetError())
+    }
+    let _vs = SDL_SetRenderVSync(ren, 1)
+    let _bm = SDL_SetRenderDrawBlendMode(ren, BLEND_ALPHA)
+    SDL_ShowWindow(win)
+
+    var audioStream = nullPtr()
+    var audioOk = false
+    if enableAudio {
+        var spec = ffi.alloc(12)
+        spec.setI32(0, i32(SDL_AUDIO_F32))
+        spec.setI32(1, 1)       // mono
+        spec.setI32(2, 44100)   // 44.1 kHz
+        audioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, spec.ptr(), nullPtr(), nullPtr())
+        if !isNull(audioStream) {
+            let _res = SDL_ResumeAudioStreamDevice(audioStream)
+            audioOk = true
+        }
+    }
+
+    return Ok(App{
+        win: win,
+        ren: ren,
+        audio: audioStream,
+        evBuf: ffi.alloc(128),
+        wBuf: ffi.alloc(4),
+        hBuf: ffi.alloc(4),
+        inited: true,
+        hasAudio: audioOk
+    })
+}
+
+pub fn (a: mut &App) querySizes(inp: mut &Input) {
+    if SDL_GetWindowSize(a.win, a.wBuf.ptr(), a.hBuf.ptr()) {
+        let nw = int(a.wBuf.getI32(0))
+        let nh = int(a.hBuf.getI32(0))
+        if nw > 0 && nh > 0 {
+            inp.winW = nw
+            inp.winH = nh
+        }
+    }
+    if SDL_GetWindowSizeInPixels(a.win, a.wBuf.ptr(), a.hBuf.ptr()) {
+        let pw = int(a.wBuf.getI32(0))
+        let ph = int(a.hBuf.getI32(0))
+        if pw > 0 && ph > 0 {
+            inp.pxW = pw
+            inp.pxH = ph
+        }
+    }
+}
+
+pub fn (a: mut &App) pollEvents(inp: mut &Input) {
+    inp.beginFrame()
+    let p = a.evBuf.ptr()
+    while SDL_PollEvent(p) {
+        let ty = int(a.evBuf.getI32(0))
+        if ty == SDL_EVENT_QUIT || ty == SDL_EVENT_WINDOW_CLOSE {
+            inp.quit = true
+        } else if ty == SDL_EVENT_WINDOW_RESIZED {
+            inp.resized = true
+        } else if ty == SDL_EVENT_KEY_DOWN {
+            let sc = int(a.evBuf.getI32(6))
+            let rep = int(ffi.peek(p, 37)) != 0
+            if sc >= 0 && sc < NUM_KEYS {
+                if !inp.keysHeld[sc] && !rep { inp.keysPressed[sc] = true }
+                inp.keysHeld[sc] = true
+            }
+        } else if ty == SDL_EVENT_KEY_UP {
+            let sc = int(a.evBuf.getI32(6))
+            if sc >= 0 && sc < NUM_KEYS {
+                inp.keysHeld[sc] = false
+            }
+        } else if ty == SDL_EVENT_MOUSE_MOTION {
+            let mx = math.fromBits32(a.evBuf.getI32(7))
+            let my = math.fromBits32(a.evBuf.getI32(8))
+            let sx = float(inp.pxW) / float(max(1, inp.winW))
+            let sy = float(inp.pxH) / float(max(1, inp.winH))
+            inp.mouseX = mx * sx
+            inp.mouseY = my * sy
+        } else if ty == SDL_EVENT_MOUSE_BUTTON_DOWN || ty == SDL_EVENT_MOUSE_BUTTON_UP {
+            let btn = int(ffi.peek(p, 24))
+            let down = int(ffi.peek(p, 25)) != 0
+            let mx = math.fromBits32(a.evBuf.getI32(7))
+            let my = math.fromBits32(a.evBuf.getI32(8))
+            let sx = float(inp.pxW) / float(max(1, inp.winW))
+            let sy = float(inp.pxH) / float(max(1, inp.winH))
+            inp.mouseX = mx * sx
+            inp.mouseY = my * sy
+            if btn == 1 {
+                if down && !inp.mouseLeft { inp.mouseLeftPressed = true }
+                inp.mouseLeft = down
+            } else if btn == 3 {
+                if down && !inp.mouseRight { inp.mouseRightPressed = true }
+                inp.mouseRight = down
+            }
+        }
+    }
+    a.querySizes(inp)
+}
+
+pub fn (a: &App) toggleFullscreen() {
+    let flags = SDL_GetWindowFlags(a.win)
+    let isFs = (flags & SDL_WINDOW_FULLSCREEN) != u64(0)
+    let _ = SDL_SetWindowFullscreen(a.win, !isFs)
+}
+
+pub fn (a: &App) setCursorVisible(visible: bool) {
+    if visible {
+        let _ = SDL_ShowCursor()
+    } else {
+        let _ = SDL_HideCursor()
+    }
+}
+
+pub fn (a: &App) clear(r: byte, g: byte, b: byte) {
+    let _c = SDL_SetRenderDrawColor(a.ren, r, g, b, byte(255))
+    let _cl = SDL_RenderClear(a.ren)
+}
+
+pub fn (a: &App) present() {
+    let _p = SDL_RenderPresent(a.ren)
+}
+
+pub fn (a: &App) saveScreenshot(path: &str): bool {
+    let surf = SDL_RenderReadPixels(a.ren, nullPtr())
+    if isNull(surf) { return false }
+    let ok = SDL_SaveBMP(surf, path)
+    SDL_DestroySurface(surf)
+    return ok
+}
+
+pub fn (a: &App) drawGeometry(blendMode: u32, verts: &[i32]) {
+    let nVerts = len(verts) / 8
+    if nVerts <= 0 { return }
+    let _bm = SDL_SetRenderDrawBlendMode(a.ren, blendMode)
+    let _rg = SDL_RenderGeometry(a.ren, nullPtr(), verts, i32(nVerts), nullPtr(), 0)
+}
+
+pub fn (a: &App) audioQueuedBytes(): int {
+    if !a.hasAudio || isNull(a.audio) { return 0 }
+    return int(SDL_GetAudioStreamQueued(a.audio))
+}
+
+pub fn (a: &App) pushAudioF32(samples: &[i32]) {
+    if !a.hasAudio || isNull(a.audio) || len(samples) == 0 { return }
+    let _ = SDL_PutAudioStreamData(a.audio, samples, i32(len(samples) * 4))
+}
+
+pub fn ticksSec(): float {
+    return float(SDL_GetTicksNS()) / 1.0e9f
+}
+
+pub fn delayMs(ms: int) {
+    if ms > 0 { SDL_Delay(u32(ms)) }
+}
+
+// ---------------------------------------------------------------- VertexBatch
+
+// Packs SDL_Vertex (x, y, r, g, b, a, u, v as f32 bit patterns) for fast
+// single-draw-call rendering via SDL_RenderGeometry.
+pub type Batch = record {
+    pub verts: []i32
+    pub scaleX: float
+    pub scaleY: float
+    pub offX: float
+    pub offY: float
+}
+
+pub fn newBatch(capVerts: int): Batch {
+    var v: []i32 = withCapacity(capVerts * 8)
+    return Batch{verts: v, scaleX: 1.0f, scaleY: 1.0f, offX: 0.0f, offY: 0.0f}
+}
+
+pub fn (b: mut &Batch) reset(scaleX: float, scaleY: float, offX: float, offY: float) {
+    b.verts = withCapacity(max(4096, len(b.verts)))
+    b.scaleX = scaleX
+    b.scaleY = scaleY
+    b.offX = offX
+    b.offY = offY
+}
+
+pub fn (b: mut &Batch) pushVert(x: float, y: float, c: m.Color) {
+    let sx = x * b.scaleX + b.offX
+    let sy = y * b.scaleY + b.offY
+    append(mut &b.verts, math.bitsOf32(sx))
+    append(mut &b.verts, math.bitsOf32(sy))
+    append(mut &b.verts, math.bitsOf32(c.r))
+    append(mut &b.verts, math.bitsOf32(c.g))
+    append(mut &b.verts, math.bitsOf32(c.b))
+    append(mut &b.verts, math.bitsOf32(c.a))
+    append(mut &b.verts, 0)
+    append(mut &b.verts, 0)
+}
+
+pub fn (b: mut &Batch) tri(x0: float, y0: float, c0: m.Color, x1: float, y1: float, c1: m.Color, x2: float, y2: float, c2: m.Color) {
+    b.pushVert(x0, y0, c0)
+    b.pushVert(x1, y1, c1)
+    b.pushVert(x2, y2, c2)
+}
+
+pub fn (b: mut &Batch) quad(x0: float, y0: float, x1: float, y1: float, x2: float, y2: float, x3: float, y3: float, c: m.Color) {
+    b.tri(x0, y0, c, x1, y1, c, x2, y2, c)
+    b.tri(x0, y0, c, x2, y2, c, x3, y3, c)
+}
+
+pub fn (b: mut &Batch) rect(x: float, y: float, w: float, h: float, c: m.Color) {
+    b.quad(x, y, x + w, y, x + w, y + h, x, y + h, c)
+}
+
+pub fn (b: mut &Batch) line(x0: float, y0: float, x1: float, y1: float, width: float, c: m.Color) {
+    let dx = x1 - x0
+    let dy = y1 - y0
+    let l = (dx * dx + dy * dy).sqrt()
+    if l < 1.0e-4f { return }
+    let hw = width * 0.5f
+    let nx = -dy / l * hw
+    let ny = dx / l * hw
+    b.quad(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, c)
+}
+
+// Soft feathered neon segment: alpha-faded outer bloom wings + bright inner core.
+pub fn (b: mut &Batch) glowLine(x0: float, y0: float, x1: float, y1: float, width: float, c: m.Color) {
+    let dx = x1 - x0
+    let dy = y1 - y0
+    let l = (dx * dx + dy * dy).sqrt()
+    if l < 1.0e-4f { return }
+    let nx = -dy / l
+    let ny = dx / l
+    let hw = width * 0.5f
+    let gw = width * 1.95f
+    let zero = c.withAlpha(0.0f)
+    let mid = c.withAlpha(c.a * 0.42f)
+
+    // Left soft bloom feather (outer 0 -> inner mid)
+    b.tri(x0 + nx * gw, y0 + ny * gw, zero, x1 + nx * gw, y1 + ny * gw, zero, x1 + nx * hw, y1 + ny * hw, mid)
+    b.tri(x0 + nx * gw, y0 + ny * gw, zero, x1 + nx * hw, y1 + ny * hw, mid, x0 + nx * hw, y0 + ny * hw, mid)
+    // Right soft bloom feather (inner mid -> outer 0)
+    b.tri(x0 - nx * hw, y0 - ny * hw, mid, x1 - nx * hw, y1 - ny * hw, mid, x1 - nx * gw, y1 - ny * gw, zero)
+    b.tri(x0 - nx * hw, y0 - ny * hw, mid, x1 - nx * gw, y1 - ny * gw, zero, x0 - nx * gw, y0 - ny * gw, zero)
+
+    // Main neon body + hot core
+    b.quad(x0 + nx * hw, y0 + ny * hw, x1 + nx * hw, y1 + ny * hw, x1 - nx * hw, y1 - ny * hw, x0 - nx * hw, y0 - ny * hw, c)
+    let cw = hw * 0.45f
+    let core = m.rgba(m.lerp(c.r, 1.0f, 0.58f), m.lerp(c.g, 1.0f, 0.58f), m.lerp(c.b, 1.0f, 0.58f), c.a * 0.92f)
+    b.quad(x0 + nx * cw, y0 + ny * cw, x1 + nx * cw, y1 + ny * cw, x1 - nx * cw, y1 - ny * cw, x0 - nx * cw, y0 - ny * cw, core)
+}
+
+// Filled disc with radial falloff (inner center color -> outer rim color).
+pub fn (b: mut &Batch) radialDisc(cx: float, cy: float, r: float, segs: int, inner: m.Color, outer: m.Color) {
+    let step = m.TAU / float(segs)
+    var px = cx + r
+    var py = cy
+    for i in 1..segs + 1 {
+        let a = float(i) * step
+        let nx = cx + a.cos() * r
+        let ny = cy + a.sin() * r
+        b.tri(cx, cy, inner, px, py, outer, nx, ny, outer)
+        px = nx
+        py = ny
+    }
+}
+
+pub fn (b: mut &Batch) ring(cx: float, cy: float, r: float, thickness: float, segs: int, c: m.Color) {
+    let rIn = max(0.5f, r - thickness * 0.5f)
+    let rOut = r + thickness * 0.5f
+    let step = m.TAU / float(segs)
+    var ca = 1.0f
+    var sa = 0.0f
+    for i in 1..segs + 1 {
+        let a = float(i) * step
+        let cb = a.cos()
+        let sb = a.sin()
+        b.quad(
+            cx + ca * rIn, cy + sa * rIn,
+            cx + ca * rOut, cy + sa * rOut,
+            cx + cb * rOut, cy + sb * rOut,
+            cx + cb * rIn, cy + sb * rIn,
+            c
+        )
+        ca = cb
+        sa = sb
+    }
+}
+
+pub fn (b: mut &Batch) glowRing(cx: float, cy: float, r: float, thickness: float, segs: int, c: m.Color) {
+    b.ring(cx, cy, r, thickness * 3.0f, segs, c.withAlpha(c.a * 0.22f))
+    b.ring(cx, cy, r, thickness, segs, c)
+}
+
+pub fn (b: &Batch) flush(app: &App, blendMode: u32) {
+    app.drawGeometry(blendMode, &b.verts)
+}

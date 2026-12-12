@@ -1,0 +1,193 @@
+// grid: Reactive spring-mass Solaris gravity grid that ripples on explosions,
+// dashes, and warps inward around Singularity enemies.
+
+import "./math2d" as m
+import "./sdl"
+
+pub type GridNode = value record {
+    pub x: float
+    pub y: float
+    pub vx: float
+    pub vy: float
+    pub rx: float
+    pub ry: float
+    pub energy: float
+    pub pinned: bool
+}
+
+pub type Grid = record {
+    pub cols: int
+    pub rows: int
+    pub nodes: []GridNode
+    pub left: float
+    pub top: float
+    pub width: float
+    pub height: float
+}
+
+pub fn newGrid(left: float, top: float, width: float, height: float, cols: int, rows: int): Grid {
+    var nodes: []GridNode = withCapacity(cols * rows)
+    let dx = width / float(cols - 1)
+    let dy = height / float(rows - 1)
+    for r in 0..rows {
+        for c in 0..cols {
+            let rx = left + float(c) * dx
+            let ry = top + float(r) * dy
+            let pinned = (c == 0 || c == cols - 1 || r == 0 || r == rows - 1)
+            append(mut &nodes, GridNode{
+                x: rx, y: ry, vx: 0.0f, vy: 0.0f,
+                rx: rx, ry: ry, energy: 0.0f, pinned: pinned
+            })
+        }
+    }
+    return Grid{cols: cols, rows: rows, nodes: nodes, left: left, top: top, width: width, height: height}
+}
+
+pub fn (g: mut &Grid) reset() {
+    for i in 0..len(g.nodes) {
+        var n = g.nodes[i]
+        n.x = n.rx
+        n.y = n.ry
+        n.vx = 0.0f
+        n.vy = 0.0f
+        n.energy = 0.0f
+        g.nodes[i] = n
+    }
+}
+
+// Radial outward push (explosions, shots, Solar Nova, Phase Dash).
+pub fn (g: mut &Grid) applyImpulse(cx: float, cy: float, radius: float, strength: float) {
+    let r2 = radius * radius
+    for i in 0..len(g.nodes) {
+        var n = g.nodes[i]
+        if n.pinned { continue }
+        let dx = n.x - cx
+        let dy = n.y - cy
+        let d2 = dx * dx + dy * dy
+        if d2 < r2 && d2 > 1.0f {
+            let d = d2.sqrt()
+            let falloff = 1.0f - d / radius
+            let f = falloff * falloff * strength
+            n.vx += (dx / d) * f
+            n.vy += (dy / d) * f
+            n.energy = min(1.5f, n.energy + falloff * 0.95f)
+            g.nodes[i] = n
+        }
+    }
+}
+
+// Continuous gravitational pull (Singularity Vortex).
+pub fn (g: mut &Grid) applyPull(cx: float, cy: float, radius: float, strength: float, dt: float) {
+    let r2 = radius * radius
+    for i in 0..len(g.nodes) {
+        var n = g.nodes[i]
+        if n.pinned { continue }
+        let dx = cx - n.x
+        let dy = cy - n.y
+        let d2 = dx * dx + dy * dy
+        if d2 < r2 && d2 > 16.0f {
+            let d = d2.sqrt()
+            let falloff = 1.0f - d / radius
+            let f = falloff * strength * dt
+            n.vx += (dx / d) * f
+            n.vy += (dy / d) * f
+            n.energy = min(1.3f, n.energy + falloff * dt * 2.2f)
+            g.nodes[i] = n
+        }
+    }
+}
+
+pub fn (g: mut &Grid) update(dt: float) {
+    let cols = g.cols
+    let rows = g.rows
+    let anchorK = 36.0f
+    let neighborK = 22.0f
+    let damp = (0.045f).pow(dt)
+
+    for r in 1..rows - 1 {
+        let rowOff = r * cols
+        for c in 1..cols - 1 {
+            let idx = rowOff + c
+            var n = g.nodes[idx]
+            // Restoring force to home position
+            var ax = (n.rx - n.x) * anchorK
+            var ay = (n.ry - n.y) * anchorK
+
+            // Soft coupling to 4 neighbors for smooth wave propagation
+            let l = g.nodes[idx - 1]
+            let ri = g.nodes[idx + 1]
+            let u = g.nodes[idx - cols]
+            let d = g.nodes[idx + cols]
+            let avgX = (l.x + ri.x + u.x + d.x) * 0.25f
+            let avgY = (l.y + ri.y + u.y + d.y) * 0.25f
+            ax += (avgX - n.x) * neighborK
+            ay += (avgY - n.y) * neighborK
+
+            n.vx = (n.vx + ax * dt) * damp
+            n.vy = (n.vy + ay * dt) * damp
+            n.x += n.vx * dt
+            n.y += n.vy * dt
+
+            // Clamp max excursion so mesh never tangles
+            let ex = n.x - n.rx
+            let ey = n.y - n.ry
+            let e2 = ex * ex + ey * ey
+            if e2 > 2200.0f {
+                let sc = 46.9f / e2.sqrt()
+                n.x = n.rx + ex * sc
+                n.y = n.ry + ey * sc
+            }
+
+            n.energy = max(0.0f, n.energy - dt * 1.15f)
+            g.nodes[idx] = n
+        }
+    }
+}
+
+pub fn (g: &Grid) draw(b: mut &sdl.Batch, t: float) {
+    let cols = g.cols
+    let rows = g.rows
+    let baseCol = m.rgba(0.11f, 0.22f, 0.48f, 0.30f)
+    let hotCol = m.rgba(0.25f, 0.85f, 1.0f, 0.88f)
+    let solarCol = m.rgba(1.0f, 0.74f, 0.22f, 0.95f)
+
+    // Horizontal lines
+    for r in 0..rows {
+        let major = (r % 4 == 0)
+        let rowOff = r * cols
+        for c in 0..cols - 1 {
+            let a = g.nodes[rowOff + c]
+            let nb = g.nodes[rowOff + c + 1]
+            let disp = ((a.x - a.rx).abs() + (a.y - a.ry).abs() + (nb.x - nb.rx).abs() + (nb.y - nb.ry).abs()) * 0.032f
+            let e = m.clamp(max(a.energy, nb.energy) * 0.7f + disp, 0.0f, 1.4f)
+            let col = if e < 0.7f {
+                m.lerpColor(baseCol, hotCol, e / 0.7f)
+            } else {
+                m.lerpColor(hotCol, solarCol, (e - 0.7f) / 0.7f)
+            }
+            let alphaBoost = if major { 1.35f } else { 0.82f }
+            let w = if major { 1.45f + e * 0.9f } else { 1.0f + e * 0.75f }
+            b.line(a.x, a.y, nb.x, nb.y, w, col.withAlpha(col.a * alphaBoost))
+        }
+    }
+
+    // Vertical lines
+    for c in 0..cols {
+        let major = (c % 4 == 0)
+        for r in 0..rows - 1 {
+            let a = g.nodes[r * cols + c]
+            let nb = g.nodes[(r + 1) * cols + c]
+            let disp = ((a.x - a.rx).abs() + (a.y - a.ry).abs() + (nb.x - nb.rx).abs() + (nb.y - nb.ry).abs()) * 0.032f
+            let e = m.clamp(max(a.energy, nb.energy) * 0.7f + disp, 0.0f, 1.4f)
+            let col = if e < 0.7f {
+                m.lerpColor(baseCol, hotCol, e / 0.7f)
+            } else {
+                m.lerpColor(hotCol, solarCol, (e - 0.7f) / 0.7f)
+            }
+            let alphaBoost = if major { 1.35f } else { 0.82f }
+            let w = if major { 1.45f + e * 0.9f } else { 1.0f + e * 0.75f }
+            b.line(a.x, a.y, nb.x, nb.y, w, col.withAlpha(col.a * alphaBoost))
+        }
+    }
+    let _ = t
+}

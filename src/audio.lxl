@@ -1,0 +1,194 @@
+// audio: Procedural polyphonic retro-sci-fi synthesizer for SDL3 push-audio.
+
+import "math"
+import "./math2d" as m
+import "./sdl"
+
+const SAMPLE_RATE: float = 44100.0f
+const MAX_VOICES = 20
+
+const WAVE_SINE = 0
+const WAVE_SAW = 1
+const WAVE_SQUARE = 2
+const WAVE_NOISE = 3
+const WAVE_TRI = 4
+
+type Voice = value record {
+    active: bool
+    wave: int
+    phase: float
+    freq: float
+    freqEnd: float
+    t: float
+    dur: float
+    vol: float
+    decayPow: float
+}
+
+pub type Synth = record {
+    voices: []Voice
+    rng: m.Rng
+    pub muted: bool
+    buf: []i32
+    pulsePhase: float
+}
+
+fn emptyVoice(): Voice {
+    return Voice{
+        active: false,
+        wave: WAVE_SINE,
+        phase: 0.0f,
+        freq: 440.0f,
+        freqEnd: 440.0f,
+        t: 0.0f,
+        dur: 0.1f,
+        vol: 0.0f,
+        decayPow: 1.5f
+    }
+}
+
+pub fn newSynth(): Synth {
+    return Synth{
+        voices: array(MAX_VOICES, emptyVoice()),
+        rng: m.newRng(u64(0x501a415c1a54)),
+        muted: false,
+        buf: array(512, 0),
+        pulsePhase: 0.0f
+    }
+}
+
+fn (s: mut &Synth) spawn(wave: int, freq: float, freqEnd: float, dur: float, vol: float, decayPow: float) {
+    if s.muted { return }
+    var slot = -1
+    var oldestT = -1.0f
+    var oldestIdx = 0
+    for i in 0..MAX_VOICES {
+        if !s.voices[i].active {
+            slot = i
+            break
+        }
+        if s.voices[i].t > oldestT {
+            oldestT = s.voices[i].t
+            oldestIdx = i
+        }
+    }
+    if slot < 0 { slot = oldestIdx }
+    s.voices[slot] = Voice{
+        active: true,
+        wave: wave,
+        phase: 0.0f,
+        freq: freq,
+        freqEnd: freqEnd,
+        t: 0.0f,
+        dur: dur,
+        vol: vol,
+        decayPow: decayPow
+    }
+}
+
+pub fn (s: mut &Synth) playShoot(tier: int) {
+    let jitter = s.rng.range(-35.0f, 35.0f)
+    let base = 760.0f + float(tier) * 65.0f + jitter
+    s.spawn(WAVE_SAW, base, 210.0f, 0.075f, 0.11f, 2.0f)
+    s.spawn(WAVE_TRI, base * 1.5f, 420.0f, 0.045f, 0.07f, 1.8f)
+}
+
+pub fn (s: mut &Synth) playHit() {
+    let f = s.rng.range(480.0f, 640.0f)
+    s.spawn(WAVE_SQUARE, f, f * 0.55f, 0.045f, 0.08f, 2.2f)
+}
+
+pub fn (s: mut &Synth) playExplode(big: bool) {
+    if big {
+        s.spawn(WAVE_NOISE, 180.0f, 40.0f, 0.36f, 0.24f, 1.8f)
+        s.spawn(WAVE_SINE, 150.0f, 32.0f, 0.38f, 0.28f, 1.6f)
+        s.spawn(WAVE_SAW, 240.0f, 55.0f, 0.24f, 0.12f, 2.0f)
+    } else {
+        s.spawn(WAVE_NOISE, 260.0f, 80.0f, 0.19f, 0.16f, 2.1f)
+        s.spawn(WAVE_SINE, 210.0f, 52.0f, 0.20f, 0.19f, 1.8f)
+    }
+}
+
+pub fn (s: mut &Synth) playGem(mult: int) {
+    // Rising pentatonic sparkle based on current multiplier
+    let step = mult % 10
+    let freq = 523.25f * (2.0f).pow(float(step) * 0.16667f)
+    s.spawn(WAVE_SINE, freq, freq * 1.25f, 0.09f, 0.10f, 1.5f)
+}
+
+pub fn (s: mut &Synth) playDash() {
+    s.spawn(WAVE_NOISE, 600.0f, 180.0f, 0.16f, 0.14f, 1.4f)
+    s.spawn(WAVE_TRI, 320.0f, 960.0f, 0.14f, 0.13f, 1.6f)
+}
+
+pub fn (s: mut &Synth) playNova() {
+    s.spawn(WAVE_SINE, 190.0f, 28.0f, 0.72f, 0.34f, 1.3f)
+    s.spawn(WAVE_NOISE, 400.0f, 50.0f, 0.60f, 0.26f, 1.5f)
+    s.spawn(WAVE_TRI, 440.0f, 880.0f, 0.45f, 0.15f, 1.4f)
+    s.spawn(WAVE_SINE, 660.0f, 1320.0f, 0.42f, 0.10f, 1.6f)
+}
+
+pub fn (s: mut &Synth) playPlayerHit() {
+    s.spawn(WAVE_SAW, 300.0f, 55.0f, 0.45f, 0.28f, 1.4f)
+    s.spawn(WAVE_NOISE, 320.0f, 60.0f, 0.40f, 0.26f, 1.5f)
+    s.spawn(WAVE_SQUARE, 150.0f, 42.0f, 0.42f, 0.18f, 1.6f)
+}
+
+pub fn (s: mut &Synth) playWaveStart() {
+    s.spawn(WAVE_TRI, 330.0f, 330.0f, 0.22f, 0.13f, 1.2f)
+    s.spawn(WAVE_SINE, 440.0f, 660.0f, 0.34f, 0.15f, 1.3f)
+    s.spawn(WAVE_SINE, 660.0f, 880.0f, 0.38f, 0.12f, 1.4f)
+}
+
+pub fn (s: mut &Synth) playGameOver() {
+    s.spawn(WAVE_SAW, 293.66f, 146.83f, 0.65f, 0.20f, 1.2f)
+    s.spawn(WAVE_TRI, 220.0f, 110.0f, 0.75f, 0.20f, 1.2f)
+}
+
+// Feed SDL3's audio stream whenever queued buffer drops below ~35ms.
+pub fn (s: mut &Synth) pump(app: &sdl.App) {
+    if !app.hasAudio { return }
+    let targetBytes = 6144 // ~35ms of 44.1kHz mono F32
+    var loops = 0
+    while app.audioQueuedBytes() < targetBytes && loops < 4 {
+        let n = len(s.buf)
+        let dt = 1.0f / SAMPLE_RATE
+        for i in 0..n {
+            var acc = 0.0f
+            if !s.muted {
+                for vi in 0..MAX_VOICES {
+                    if !s.voices[vi].active { continue }
+                    var v = s.voices[vi]
+                    let u = m.clamp(v.t / v.dur, 0.0f, 1.0f)
+                    let freq = m.lerp(v.freq, v.freqEnd, u)
+                    let attack = m.clamp(v.t / 0.004f, 0.0f, 1.0f)
+                    let env = attack * (1.0f - u).pow(v.decayPow) * v.vol
+                    var smp = 0.0f
+                    if v.wave == WAVE_SINE {
+                        smp = (v.phase * m.TAU).sin()
+                    } else if v.wave == WAVE_SAW {
+                        smp = 2.0f * (v.phase - v.phase.floor()) - 1.0f
+                    } else if v.wave == WAVE_SQUARE {
+                        smp = if (v.phase - v.phase.floor()) < 0.5f { 0.8f } else { -0.8f }
+                    } else if v.wave == WAVE_TRI {
+                        let f = v.phase - v.phase.floor()
+                        smp = 4.0f * (f - 0.5f).abs() - 1.0f
+                    } else {
+                        smp = s.rng.range(-1.0f, 1.0f)
+                    }
+                    acc += smp * env
+                    v.phase += freq * dt
+                    if v.phase > 1000.0f { v.phase -= 1000.0f }
+                    v.t += dt
+                    if v.t >= v.dur { v.active = false }
+                    s.voices[vi] = v
+                }
+            }
+            // Soft limiter (tanh) prevents clipping during huge explosions
+            let out = (acc * 1.15f).tanh() * 0.85f
+            s.buf[i] = math.bitsOf32(out)
+        }
+        app.pushAudioF32(&s.buf)
+        loops += 1
+    }
+}

@@ -1,0 +1,145 @@
+// main: Solaris Clash entry point, SDL3 loop, audio pumping & frame pacing.
+
+import "os"
+import "time"
+import "./math2d" as m
+import "./sdl"
+import "./audio"
+import "./game"
+import "./render"
+
+fn main() {
+    var smokeTest = false
+    var noAudio = false
+    var shotPath = ""
+    var shotTitle = ""
+    let argv = os.argv()
+    var ai = 0
+    while ai < len(argv) {
+        let a = &argv[ai]
+        if a == "--smoke-test" { smokeTest = true }
+        else if a == "--no-audio" { noAudio = true }
+        else if a == "--screenshot" && ai + 1 < len(argv) {
+            ai += 1
+            shotPath = argv[ai].clone()
+        } else if a == "--screenshot-title" && ai + 1 < len(argv) {
+            ai += 1
+            shotTitle = argv[ai].clone()
+        }
+        ai += 1
+    }
+
+    let isShot = len(shotPath) > 0 || len(shotTitle) > 0
+    let appRes = sdl.initApp("Solaris Clash", 1280, 720, !noAudio && !isShot)
+    match appRes {
+        Ok(a0) {
+            var app = a0
+            runLoop(mut &app, smokeTest, &shotPath, &shotTitle)
+        }
+        Err(e) {
+            eprintln("solaris-clash: " + e)
+            os.quit(1)
+        }
+    }
+}
+
+fn runLoop(app: mut &sdl.App, smokeTest: bool, shotPath: &str, shotTitle: &str) {
+    var inp = sdl.newInput(1280, 720)
+    app.querySizes(mut &inp)
+
+    let seed = u64(time.monotonicNs()) ^ u64(0x501a415c1a54)
+    var g = game.newGame(seed)
+    if smokeTest || len(shotPath) > 0 || len(shotTitle) > 0 { g.persistScore = false }
+    var sfx = audio.newSynth()
+    var alphaB = sdl.newBatch(4096)
+    var glowB = sdl.newBatch(24576)
+
+    if len(shotTitle) > 0 {
+        for k in 0..20 {
+            let _k = k
+            g.update(0.016f, &inp, 640.0f, 360.0f, mut &sfx)
+        }
+        let vp = render.computeViewport(inp.pxW, inp.pxH)
+        render.renderFrame(app, &g, mut &alphaB, mut &glowB, vp, sfx.muted)
+        let _ok = app.saveScreenshot(shotTitle)
+        return
+    }
+
+    if len(shotPath) > 0 {
+        g.startRun(mut &sfx)
+        g.wave = 4
+        g.score = 14850
+        g.multiplier = 8
+        g.comboTimer = 3.8f
+        g.queuePortal(game.EN_DRIFTER, m.vec2(300.0f, 220.0f))
+        g.queuePortal(game.EN_SEEKER, m.vec2(920.0f, 210.0f))
+        g.queuePortal(game.EN_SPLITTER, m.vec2(880.0f, 520.0f))
+        g.queuePortal(game.EN_LANCER, m.vec2(320.0f, 520.0f))
+        g.queuePortal(game.EN_SINGULARITY, m.vec2(980.0f, 360.0f))
+        inp.mouseLeft = true
+        inp.keysHeld[sdl.SC_D] = true
+        for k in 0..85 {
+            let _k = k
+            if k == 70 {
+                g.grid.applyImpulse(820.0f, 340.0f, 260.0f, 650.0f)
+                g.spawnBurst(820.0f, 340.0f, 36, 100.0f, 380.0f, m.rgb(1.0f, 0.78f, 0.16f), 0.7f)
+                g.addShockwave(820.0f, 340.0f, 150.0f, 4.5f, m.rgb(1.0f, 0.82f, 0.25f), false)
+            }
+            g.update(0.016f, &inp, 940.0f, 340.0f, mut &sfx)
+        }
+        let vp = render.computeViewport(inp.pxW, inp.pxH)
+        render.renderFrame(app, &g, mut &alphaB, mut &glowB, vp, sfx.muted)
+        let _ok = app.saveScreenshot(shotPath)
+        return
+    }
+
+    if smokeTest {
+        g.startRun(mut &sfx)
+    }
+
+    var lastT = sdl.ticksSec()
+    var cursorHidden = false
+    var frames = 0
+
+    while !inp.quit {
+        let now = sdl.ticksSec()
+        let rawDt = now - lastT
+        lastT = now
+        let dt = m.clamp(rawDt, 0.0001f, 0.05f)
+
+        app.pollEvents(mut &inp)
+        if inp.pressed(sdl.SC_F11) {
+            app.toggleFullscreen()
+        }
+
+        let vp = render.computeViewport(inp.pxW, inp.pxH)
+        let wm = render.screenToWorld(vp, inp.mouseX, inp.mouseY)
+
+        // Sub-step simulation at <= 1/120s for ultra-stable spring grid & collision
+        var rem = dt
+        while rem > 0.0f {
+            let step = min(rem, 1.0f / 120.0f)
+            g.update(step, &inp, wm.x, wm.y, mut &sfx)
+            // Only apply edge-triggered presses on the first substep
+            inp.beginFrame()
+            rem -= step
+        }
+
+        // Hide OS cursor during active gameplay (we draw our glowing vector reticle)
+        let wantHidden = (g.state == game.STATE_PLAYING)
+        if wantHidden != cursorHidden {
+            app.setCursorVisible(!wantHidden)
+            cursorHidden = wantHidden
+        }
+
+        sfx.pump(&app)
+        render.renderFrame(&app, &g, mut &alphaB, mut &glowB, vp, sfx.muted)
+
+        frames += 1
+        if smokeTest && frames >= 15 {
+            break
+        }
+    }
+
+    if cursorHidden { app.setCursorVisible(true) }
+}

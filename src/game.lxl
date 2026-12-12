@@ -1,5 +1,7 @@
-// game: Solaris Clash — Classic 360-degree neon space fighter simulation.
-// Simple, responsive controls: Rotate (Left/Right or A/D), Fly (Up or W), Shoot (Space).
+// game: Solaris Clash — Effortless neon arena shooter.
+// Controls: Arrows/WASD to move, Space/Click to dash, ship auto-aims & fires
+// automatically (move mouse to aim manually; arrow keys return to auto-aim).
+// Grab dropped Shards to raise multiplier: Twin Shot at x5, Triple Shot at x15.
 
 import "io"
 import "strings"
@@ -20,7 +22,6 @@ pub const STATE_PLAYING = 1
 pub const STATE_PAUSED = 2
 pub const STATE_GAMEOVER = 3
 
-// 3 clear enemy types (+ small Splitter fragment)
 pub const EN_DRIFTER = 0
 pub const EN_CHASER = 1
 pub const EN_SPLITTER = 2
@@ -41,6 +42,7 @@ pub type Bullet = value record {
     pub vx: float
     pub vy: float
     pub life: float
+    pub tier: int
 }
 
 pub type Enemy = value record {
@@ -62,6 +64,23 @@ pub type SpawnPortal = value record {
     pub y: float
     pub timer: float
     pub maxTimer: float
+}
+
+pub type Gem = value record {
+    pub x: float
+    pub y: float
+    pub vx: float
+    pub vy: float
+    pub life: float
+    pub spin: float
+}
+
+pub type Ghost = value record {
+    pub x: float
+    pub y: float
+    pub angle: float
+    pub life: float
+    pub maxLife: float
 }
 
 pub type Particle = value record {
@@ -92,6 +111,10 @@ pub type Player = value record {
     pub angle: float
     pub radius: float
     pub fireCd: float
+    pub dashTimer: float
+    pub dashCd: float
+    pub dashDx: float
+    pub dashDy: float
     pub invuln: float
     pub alive: bool
     pub thrust: float
@@ -108,12 +131,15 @@ pub type Game = record {
     pub bullets: []Bullet
     pub enemies: []Enemy
     pub portals: []SpawnPortal
+    pub gems: []Gem
+    pub ghosts: []Ghost
     pub particles: []Particle
     pub waves: []Shockwave
 
     pub score: int
     pub highScore: int
     pub lives: int
+    pub multiplier: int
     pub nextLifeScore: int
 
     pub wave: int
@@ -122,6 +148,9 @@ pub type Game = record {
     pub waveBannerTimer: float
     pub waveClearPause: float
 
+    pub manualAim: bool
+    pub cursorX: float
+    pub cursorY: float
     pub shake: float
     pub flashAlpha: float
     pub persistScore: bool
@@ -170,6 +199,10 @@ fn freshPlayer(): Player {
         angle: -m.PI * 0.5f,
         radius: 13.0f,
         fireCd: 0.0f,
+        dashTimer: 0.0f,
+        dashCd: 0.0f,
+        dashDx: 1.0f,
+        dashDy: 0.0f,
         invuln: 2.0f,
         alive: true,
         thrust: 0.0f
@@ -187,24 +220,36 @@ pub fn newGame(seed: u64): Game {
         grid: grid.newGrid(ARENA_L, ARENA_T, ARENA_R - ARENA_L, ARENA_B - ARENA_T, 31, 18),
         stars: stars,
         player: freshPlayer(),
-        bullets: withCapacity(128),
+        bullets: withCapacity(160),
         enemies: withCapacity(96),
         portals: withCapacity(48),
+        gems: withCapacity(128),
+        ghosts: withCapacity(24),
         particles: withCapacity(400),
         waves: withCapacity(24),
         score: 0,
         highScore: hs,
         lives: 3,
-        nextLifeScore: 5000,
+        multiplier: 1,
+        nextLifeScore: 15000,
         wave: 1,
         waveEnemiesLeft: 0,
         spawnCd: 0.0f,
         waveBannerTimer: 0.0f,
         waveClearPause: 0.0f,
+        manualAim: false,
+        cursorX: WORLD_W * 0.5f + 120.0f,
+        cursorY: WORLD_H * 0.5f,
         shake: 0.0f,
         flashAlpha: 0.0f,
         persistScore: true
     }
+}
+
+pub fn shotTierForMult(mult: int): int {
+    if mult >= 15 { return 3 }
+    if mult >= 5 { return 2 }
+    return 1
 }
 
 pub fn enemyColor(kind: int): m.Color {
@@ -249,16 +294,20 @@ pub fn (g: mut &Game) startRun(sfx: mut &audio.Synth) {
     g.state = STATE_PLAYING
     g.grid.reset()
     g.player = freshPlayer()
-    g.bullets = withCapacity(128)
+    g.bullets = withCapacity(160)
     g.enemies = withCapacity(96)
     g.portals = withCapacity(48)
+    g.gems = withCapacity(128)
+    g.ghosts = withCapacity(24)
     g.particles = withCapacity(400)
     g.waves = withCapacity(24)
 
     g.score = 0
     g.lives = 3
-    g.nextLifeScore = 5000
+    g.multiplier = 1
+    g.nextLifeScore = 15000
     g.wave = 1
+    g.manualAim = false
     g.shake = 0.0f
     g.flashAlpha = 0.0f
     g.beginWave(1, sfx)
@@ -266,8 +315,8 @@ pub fn (g: mut &Game) startRun(sfx: mut &audio.Synth) {
 
 fn (g: mut &Game) beginWave(w: int, sfx: mut &audio.Synth) {
     g.wave = w
-    g.waveEnemiesLeft = 6 + w * 3
-    g.spawnCd = 0.6f
+    g.waveEnemiesLeft = 7 + w * 4
+    g.spawnCd = 0.55f
     g.waveBannerTimer = 2.0f
     g.waveClearPause = 0.0f
     g.grid.applyImpulse(g.player.x, g.player.y, 220.0f, 260.0f)
@@ -306,7 +355,7 @@ fn (g: mut &Game) pickEnemyKind(): int {
 pub fn (g: mut &Game) queuePortal(kind: int, pos: m.Vec2) {
     append(mut &g.portals, SpawnPortal{
         kind: kind, x: pos.x, y: pos.y,
-        timer: 0.90f, maxTimer: 0.90f
+        timer: 0.85f, maxTimer: 0.85f
     })
 }
 
@@ -328,7 +377,7 @@ fn (g: mut &Game) materializeEnemy(kind: int, x: float, y: float) {
         hp = 1
     }
     let a = g.rng.range(0.0f, m.TAU)
-    let spd = if kind == EN_SHARD { 190.0f } else { 70.0f }
+    let spd = if kind == EN_SHARD { 195.0f } else { 70.0f }
     append(mut &g.enemies, Enemy{
         kind: kind, x: x, y: y,
         vx: a.cos() * spd, vy: a.sin() * spd,
@@ -344,7 +393,7 @@ fn (g: mut &Game) addScore(pts: int) {
         if g.persistScore { saveHighScore(g.highScore) }
     }
     if g.score >= g.nextLifeScore {
-        g.nextLifeScore += 5000
+        g.nextLifeScore += 15000
         if g.lives < 5 { g.lives += 1 }
     }
 }
@@ -356,7 +405,7 @@ fn (g: mut &Game) killEnemy(idx: int, sfx: mut &audio.Synth) {
     let _popE = pop(mut &g.enemies)
 
     let col = enemyColor(e.kind)
-    g.addScore(enemyScore(e.kind))
+    g.addScore(enemyScore(e.kind) * g.multiplier)
 
     let big = (e.kind == EN_SPLITTER)
     g.spawnBurst(e.x, e.y, if big { 22 } else { 14 }, 80.0f, if big { 340.0f } else { 250.0f }, col, if big { 0.62f } else { 0.45f })
@@ -365,7 +414,20 @@ fn (g: mut &Game) killEnemy(idx: int, sfx: mut &audio.Synth) {
     g.shake = min(8.0f, g.shake + (if big { 4.2f } else { 1.8f }))
     sfx.playExplode(big)
 
-    // Gold Splitter breaks into 2 agile amber pieces
+    // Drop glowing Shards that raise multiplier (Twin Shot at x5, Triple Shot at x15)
+    let dropCount = if big { 2 } else { 1 }
+    for di in 0..dropCount {
+        let _di = di
+        if len(g.gems) >= 120 { break }
+        let a = g.rng.range(0.0f, m.TAU)
+        let spd = g.rng.range(40.0f, 130.0f)
+        append(mut &g.gems, Gem{
+            x: e.x, y: e.y,
+            vx: a.cos() * spd, vy: a.sin() * spd,
+            life: 9.0f, spin: g.rng.range(0.0f, m.TAU)
+        })
+    }
+
     if e.kind == EN_SPLITTER {
         for k in 0..2 {
             let a = float(k) * m.PI + g.rng.range(-0.5f, 0.5f)
@@ -373,7 +435,7 @@ fn (g: mut &Game) killEnemy(idx: int, sfx: mut &audio.Synth) {
             let sy = m.clamp(e.y + a.sin() * 18.0f, ARENA_T + 16.0f, ARENA_B - 16.0f)
             append(mut &g.enemies, Enemy{
                 kind: EN_SHARD, x: sx, y: sy,
-                vx: a.cos() * 210.0f, vy: a.sin() * 210.0f,
+                vx: a.cos() * 215.0f, vy: a.sin() * 215.0f,
                 angle: a, spin: 5.0f, radius: 11.0f, hp: 1, flash: 0.12f
             })
         }
@@ -381,15 +443,15 @@ fn (g: mut &Game) killEnemy(idx: int, sfx: mut &audio.Synth) {
 }
 
 fn (g: mut &Game) damagePlayer(sfx: mut &audio.Synth) {
-    if g.player.invuln > 0.0f { return }
+    if g.player.invuln > 0.0f || g.player.dashTimer > 0.0f { return }
     g.lives -= 1
+    g.multiplier = 1
     g.shake = 9.0f
     g.flashAlpha = 0.42f
     g.grid.applyImpulse(g.player.x, g.player.y, 320.0f, 620.0f)
     g.spawnBurst(g.player.x, g.player.y, 36, 100.0f, 420.0f, m.rgb(1.0f, 0.34f, 0.42f), 0.7f)
     g.addShockwave(g.player.x, g.player.y, 220.0f, 5.0f, m.rgb(1.0f, 0.38f, 0.46f))
 
-    // Gently push nearby enemies back so recovery is always fair
     for i in 0..len(g.enemies) {
         var e = g.enemies[i]
         let dx = e.x - g.player.x
@@ -413,24 +475,39 @@ fn (g: mut &Game) damagePlayer(sfx: mut &audio.Synth) {
     }
 }
 
-fn (g: mut &Game) fireWeapon(sfx: mut &audio.Synth) {
-    let fwd = m.vec2FromAngle(g.player.angle)
-    let speed = 820.0f
-    let noseX = g.player.x + fwd.x * 18.0f
-    let noseY = g.player.y + fwd.y * 18.0f
-    append(mut &g.bullets, Bullet{
-        x: noseX, y: noseY,
-        vx: fwd.x * speed + g.player.vx * 0.2f,
-        vy: fwd.y * speed + g.player.vy * 0.2f,
-        life: 1.35f
-    })
-    g.player.fireCd = 0.145f
-    g.grid.applyImpulse(noseX, noseY, 44.0f, 34.0f)
-    sfx.playShoot(1)
+fn (g: mut &Game) fireAutoWeapon(sfx: mut &audio.Synth) {
+    let tier = shotTierForMult(g.multiplier)
+    let aim = g.player.angle
+    let fwd = m.vec2FromAngle(aim)
+    let right = m.vec2(-fwd.y, fwd.x)
+    let speed = 840.0f
+    let nose = m.vec2(g.player.x, g.player.y).add(fwd.scale(17.0f))
+
+    if tier == 1 {
+        append(mut &g.bullets, Bullet{x: nose.x, y: nose.y, vx: fwd.x * speed, vy: fwd.y * speed, life: 1.3f, tier: 1})
+        g.player.fireCd = 0.165f
+    } else if tier == 2 {
+        for s in [-1.0f, 1.0f] {
+            let p = nose.add(right.scale(s * 6.0f))
+            append(mut &g.bullets, Bullet{x: p.x, y: p.y, vx: fwd.x * speed, vy: fwd.y * speed, life: 1.3f, tier: 2})
+        }
+        g.player.fireCd = 0.145f
+    } else {
+        for k in [-1, 0, 1] {
+            let d = m.vec2FromAngle(aim + float(k) * 0.10f)
+            append(mut &g.bullets, Bullet{x: nose.x, y: nose.y, vx: d.x * speed, vy: d.y * speed, life: 1.3f, tier: 3})
+        }
+        g.player.fireCd = 0.130f
+    }
+
+    g.grid.applyImpulse(nose.x, nose.y, 40.0f, 26.0f)
+    sfx.playShoot(tier)
 }
 
-pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, sfx: mut &audio.Synth) {
+pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, worldMouseX: float, worldMouseY: float, sfx: mut &audio.Synth) {
     g.time += dt
+    g.cursorX = worldMouseX
+    g.cursorY = worldMouseY
 
     for i in 0..len(g.stars) {
         var st = g.stars[i]
@@ -491,52 +568,115 @@ pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, sfx: mut &audio.Synth) 
     g.flashAlpha = max(0.0f, g.flashAlpha - dt * 2.2f)
     if g.waveBannerTimer > 0.0f { g.waveBannerTimer = max(0.0f, g.waveBannerTimer - dt) }
 
-    // Classic 360-degree Space Fighter controls:
-    // Left/Right (or A/D) rotates smoothly 360 degrees
-    let turnSpeed = 4.9f
-    if inp.held(sdl.SC_LEFT) || inp.held(sdl.SC_A) {
-        g.player.angle = m.wrapAngle(g.player.angle - turnSpeed * dt)
-    }
-    if inp.held(sdl.SC_RIGHT) || inp.held(sdl.SC_D) {
-        g.player.angle = m.wrapAngle(g.player.angle + turnSpeed * dt)
+    // Smooth omnidirectional movement with Arrows or WASD
+    var mx = 0.0f
+    var my = 0.0f
+    let anyArrow = inp.held(sdl.SC_UP) || inp.held(sdl.SC_DOWN) || inp.held(sdl.SC_LEFT) || inp.held(sdl.SC_RIGHT)
+    if inp.held(sdl.SC_W) || inp.held(sdl.SC_UP) { my -= 1.0f }
+    if inp.held(sdl.SC_S) || inp.held(sdl.SC_DOWN) { my += 1.0f }
+    if inp.held(sdl.SC_A) || inp.held(sdl.SC_LEFT) { mx -= 1.0f }
+    if inp.held(sdl.SC_D) || inp.held(sdl.SC_RIGHT) { mx += 1.0f }
+    let moveDir = m.vec2(mx, my).norm()
+
+    // Aim mode: move mouse to aim by hand; Arrow keys return smoothly to auto-aim!
+    if anyArrow {
+        g.manualAim = false
+    } else if inp.mouseMoved {
+        g.manualAim = true
     }
 
-    // Up (or W) thrusts smoothly forward; Down (or S) gently brakes
-    let fwd = m.vec2FromAngle(g.player.angle)
-    let thrustAccel = 1150.0f
-    let maxSpd = 385.0f
-    if inp.held(sdl.SC_UP) || inp.held(sdl.SC_W) {
-        g.player.vx += fwd.x * thrustAccel * dt
-        g.player.vy += fwd.y * thrustAccel * dt
-        g.player.thrust = min(1.0f, g.player.thrust + dt * 7.0f)
+    // Compute smooth 360-degree target angle (nearest enemy in auto-aim, cursor in manual aim)
+    var hasTarget = false
+    var targetAngle = g.player.angle
+    if g.manualAim {
+        let dxm = worldMouseX - g.player.x
+        let dym = worldMouseY - g.player.y
+        if dxm * dxm + dym * dym > 9.0f {
+            targetAngle = dym.atan2(dxm)
+            hasTarget = true
+        }
     } else {
-        g.player.thrust = max(0.0f, g.player.thrust - dt * 6.0f)
+        var bestD2 = 1.0e18f
+        for e in g.enemies {
+            let dx = e.x - g.player.x
+            let dy = e.y - g.player.y
+            let d2 = dx * dx + dy * dy
+            if d2 < bestD2 {
+                bestD2 = d2
+                targetAngle = dy.atan2(dx)
+                hasTarget = true
+            }
+        }
+        if !hasTarget && moveDir.lenSq() > 0.01f {
+            targetAngle = moveDir.angle()
+        }
+    }
+    g.player.angle = m.wrapAngle(m.approachAngle(g.player.angle, targetAngle, 16.0f * dt))
+
+    // Cooldowns
+    g.player.fireCd = max(0.0f, g.player.fireCd - dt)
+    g.player.dashCd = max(0.0f, g.player.dashCd - dt)
+    g.player.invuln = max(0.0f, g.player.invuln - dt)
+
+    // Space or Left Click -> Dash through danger!
+    if (inp.pressed(sdl.SC_SPACE) || inp.mouseLeftPressed) && g.player.dashCd <= 0.0f && g.player.dashTimer <= 0.0f {
+        let dir = if moveDir.lenSq() > 0.01f { moveDir } else { m.vec2FromAngle(g.player.angle) }
+        g.player.dashDx = dir.x
+        g.player.dashDy = dir.y
+        g.player.dashTimer = 0.18f
+        g.player.dashCd = 1.05f
+        g.player.invuln = max(g.player.invuln, 0.24f)
+        g.grid.applyImpulse(g.player.x, g.player.y, 145.0f, 300.0f)
+        g.spawnBurst(g.player.x, g.player.y, 14, 60.0f, 220.0f, m.rgb(0.28f, 0.94f, 1.0f), 0.30f)
+        sfx.playDash()
     }
 
-    let drag = if inp.held(sdl.SC_DOWN) || inp.held(sdl.SC_S) { (0.008f).pow(dt) } else { (0.20f).pow(dt) }
-    g.player.vx *= drag
-    g.player.vy *= drag
-
-    let spd = (g.player.vx * g.player.vx + g.player.vy * g.player.vy).sqrt()
-    if spd > maxSpd {
-        g.player.vx = g.player.vx / spd * maxSpd
-        g.player.vy = g.player.vy / spd * maxSpd
+    if g.player.dashTimer > 0.0f {
+        g.player.dashTimer = max(0.0f, g.player.dashTimer - dt)
+        let dashSpeed = 1020.0f
+        g.player.vx = g.player.dashDx * dashSpeed
+        g.player.vy = g.player.dashDy * dashSpeed
+        g.player.thrust = 1.0f
+        if len(g.ghosts) < 22 {
+            append(mut &g.ghosts, Ghost{
+                x: g.player.x, y: g.player.y, angle: g.player.angle,
+                life: 0.22f, maxLife: 0.22f
+            })
+        }
+    } else {
+        let accel = 2500.0f
+        let maxSpd = 420.0f
+        let drag = (0.0008f).pow(dt)
+        if moveDir.lenSq() > 0.01f {
+            g.player.vx += moveDir.x * accel * dt
+            g.player.vy += moveDir.y * accel * dt
+            g.player.thrust = min(1.0f, g.player.thrust + dt * 7.0f)
+        } else {
+            g.player.vx *= drag
+            g.player.vy *= drag
+            g.player.thrust = max(0.0f, g.player.thrust - dt * 6.0f)
+        }
+        let spd = (g.player.vx * g.player.vx + g.player.vy * g.player.vy).sqrt()
+        if spd > maxSpd {
+            g.player.vx = g.player.vx / spd * maxSpd
+            g.player.vy = g.player.vy / spd * maxSpd
+        }
     }
 
     g.player.x += g.player.vx * dt
     g.player.y += g.player.vy * dt
     let pad = g.player.radius + 4.0f
-    if g.player.x < ARENA_L + pad { g.player.x = ARENA_L + pad; g.player.vx = g.player.vx.abs() * 0.45f }
-    if g.player.x > ARENA_R - pad { g.player.x = ARENA_R - pad; g.player.vx = -g.player.vx.abs() * 0.45f }
-    if g.player.y < ARENA_T + pad { g.player.y = ARENA_T + pad; g.player.vy = g.player.vy.abs() * 0.45f }
-    if g.player.y > ARENA_B - pad { g.player.y = ARENA_B - pad; g.player.vy = -g.player.vy.abs() * 0.45f }
+    if g.player.x < ARENA_L + pad { g.player.x = ARENA_L + pad; g.player.vx = max(0.0f, g.player.vx) }
+    if g.player.x > ARENA_R - pad { g.player.x = ARENA_R - pad; g.player.vx = min(0.0f, g.player.vx) }
+    if g.player.y < ARENA_T + pad { g.player.y = ARENA_T + pad; g.player.vy = max(0.0f, g.player.vy) }
+    if g.player.y > ARENA_B - pad { g.player.y = ARENA_B - pad; g.player.vy = min(0.0f, g.player.vy) }
 
     // Thruster embers
-    if g.player.thrust > 0.25f && len(g.particles) < 350 && g.rng.nextFloat() < dt * 40.0f {
-        let back = fwd.scale(-1.0f).rot(g.rng.range(-0.4f, 0.4f))
+    if g.player.thrust > 0.25f && len(g.particles) < 350 && g.rng.nextFloat() < dt * 38.0f {
+        let back = m.vec2FromAngle(g.player.angle + m.PI).rot(g.rng.range(-0.4f, 0.4f))
         append(mut &g.particles, Particle{
-            x: g.player.x - fwd.x * 13.0f,
-            y: g.player.y - fwd.y * 13.0f,
+            x: g.player.x + back.x * 12.0f,
+            y: g.player.y + back.y * 12.0f,
             vx: back.x * g.rng.range(80.0f, 160.0f),
             vy: back.y * g.rng.range(80.0f, 160.0f),
             life: 0.20f, maxLife: 0.20f, size: 2.2f,
@@ -544,11 +684,9 @@ pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, sfx: mut &audio.Synth) 
         })
     }
 
-    // Fire (Space)
-    g.player.fireCd = max(0.0f, g.player.fireCd - dt)
-    g.player.invuln = max(0.0f, g.player.invuln - dt)
-    if inp.held(sdl.SC_SPACE) && g.player.fireCd <= 0.0f {
-        g.fireWeapon(sfx)
+    // Automatic firing whenever enemies are present or in manual mouse aim
+    if (hasTarget || len(g.enemies) > 0) && g.player.fireCd <= 0.0f {
+        g.fireAutoWeapon(sfx)
     }
 
     // ---- Wave Spawner ----
@@ -559,12 +697,12 @@ pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, sfx: mut &audio.Synth) 
             let pos = g.safeSpawnPos()
             g.queuePortal(k, pos)
             g.waveEnemiesLeft -= 1
-            let baseCd = max(0.45f, 1.35f - float(g.wave) * 0.09f)
+            let baseCd = max(0.38f, 1.20f - float(g.wave) * 0.085f)
             g.spawnCd = baseCd * g.rng.range(0.8f, 1.2f)
         }
     } else if len(g.enemies) == 0 && len(g.portals) == 0 {
         g.waveClearPause += dt
-        if g.waveClearPause >= 1.2f {
+        if g.waveClearPause >= 1.15f {
             g.beginWave(g.wave + 1, sfx)
         }
     }
@@ -634,26 +772,25 @@ pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, sfx: mut &audio.Synth) 
         let dirP = toP.scale(1.0f / distP)
 
         if e.kind == EN_DRIFTER {
-            let weave = (g.time * 2.2f + e.spin * 2.5f).sin() * 0.6f
-            let desired = dirP.rot(weave).scale(115.0f * waveBoost)
-            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 2.4f))
-            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 2.4f))
+            let weave = (g.time * 2.4f + e.spin * 2.5f).sin() * 0.6f
+            let desired = dirP.rot(weave).scale(128.0f * waveBoost)
+            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 2.5f))
+            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 2.5f))
             e.angle += e.spin * dt
         } else if e.kind == EN_CHASER {
-            let desired = dirP.scale(190.0f * waveBoost)
-            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 3.8f))
-            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 3.8f))
+            let desired = dirP.scale(205.0f * waveBoost)
+            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 4.0f))
+            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 4.0f))
             e.angle = e.vy.atan2(e.vx)
         } else if e.kind == EN_SPLITTER {
-            let desired = dirP.scale(100.0f * waveBoost)
-            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 2.0f))
-            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 2.0f))
-            e.angle += 1.6f * dt
+            let desired = dirP.scale(108.0f * waveBoost)
+            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 2.1f))
+            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 2.1f))
+            e.angle += 1.7f * dt
         } else {
-            // EN_SHARD
-            let desired = dirP.scale(225.0f * waveBoost)
-            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 3.2f))
-            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 3.2f))
+            let desired = dirP.scale(235.0f * waveBoost)
+            e.vx = m.lerp(e.vx, desired.x, min(1.0f, dt * 3.3f))
+            e.vy = m.lerp(e.vy, desired.y, min(1.0f, dt * 3.3f))
             e.angle += 5.5f * dt
         }
 
@@ -669,11 +806,62 @@ pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, sfx: mut &audio.Synth) 
         let dxp = e.x - g.player.x
         let dyp = e.y - g.player.y
         if dxp * dxp + dyp * dyp <= hitR * hitR {
-            g.damagePlayer(sfx)
+            if g.player.dashTimer > 0.0f {
+                // Dashing safely through an enemy knocks/damages it
+                e.hp -= 1
+                e.flash = 0.16f
+                if e.hp <= 0 {
+                    g.enemies[ei] = e
+                    g.killEnemy(ei, sfx)
+                    continue
+                }
+            } else {
+                g.damagePlayer(sfx)
+            }
         }
 
         g.enemies[ei] = e
         ei += 1
+    }
+
+    // ---- Solar Shards (Gems) ----
+    let magR = 200.0f
+    var gi = 0
+    while gi < len(g.gems) {
+        var gm = g.gems[gi]
+        gm.life -= dt
+        gm.spin += dt * 4.5f
+        let dx = g.player.x - gm.x
+        let dy = g.player.y - gm.y
+        let d2 = dx * dx + dy * dy
+        if d2 < magR * magR && d2 > 1.0f {
+            let d = d2.sqrt()
+            let pull = 680.0f + (1.0f - d / magR) * 620.0f
+            gm.vx = m.lerp(gm.vx, (dx / d) * pull, min(1.0f, dt * 11.0f))
+            gm.vy = m.lerp(gm.vy, (dy / d) * pull, min(1.0f, dt * 11.0f))
+        } else {
+            let drag = (0.12f).pow(dt)
+            gm.vx *= drag
+            gm.vy *= drag
+        }
+        gm.x = m.clamp(gm.x + gm.vx * dt, ARENA_L + 8.0f, ARENA_R - 8.0f)
+        gm.y = m.clamp(gm.y + gm.vy * dt, ARENA_T + 8.0f, ARENA_B - 8.0f)
+
+        if d2 <= 28.0f * 28.0f {
+            if g.multiplier < 30 { g.multiplier += 1 }
+            g.addScore(25 * g.multiplier)
+            sfx.playGem(g.multiplier)
+            let last = len(g.gems) - 1
+            if gi != last { swap(mut &g.gems, gi, last) }
+            let _popG1 = pop(mut &g.gems)
+        } else if gm.life <= 0.0f {
+            let last = len(g.gems) - 1
+            if gi != last { swap(mut &g.gems, gi, last) }
+            let _popG2 = pop(mut &g.gems)
+        } else {
+            g.gems[gi] = gm
+            gi += 1
+        }
     }
 
     g.grid.update(dt)
@@ -711,6 +899,20 @@ fn (g: mut &Game) updateEffectsOnly(dt: float) {
         } else {
             g.waves[wi] = sw
             wi += 1
+        }
+    }
+
+    var ghi = 0
+    while ghi < len(g.ghosts) {
+        var gh = g.ghosts[ghi]
+        gh.life -= dt
+        if gh.life <= 0.0f {
+            let last = len(g.ghosts) - 1
+            if ghi != last { swap(mut &g.ghosts, ghi, last) }
+            let _popGh = pop(mut &g.ghosts)
+        } else {
+            g.ghosts[ghi] = gh
+            ghi += 1
         }
     }
 }

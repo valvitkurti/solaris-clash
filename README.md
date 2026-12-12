@@ -1,30 +1,35 @@
 # Solaris Clash
 
-A clean, fast-paced neon **360° space fighter** arcade shooter written in [**Lexell**](https://github.com/busterwood/lexell) with **SDL3** hardware-accelerated 2D geometry rendering and a pure-Lexell procedural synth audio engine.
+A fast, effortless neon arena shooter written in [**Lexell**](https://github.com/busterwood/lexell) with **SDL3** hardware-accelerated 2D geometry rendering and a pure-Lexell procedural synth audio engine.
 
-Targets both **Linux x86-64** (`~200 KB` native ELF binary) and **Windows 11 x64** (`solaris-clash.exe` PE32+ cross-compiled directly from Linux via `lxlc --target win64`).
+Targets both **Linux x86-64** (`~205 KB` native ELF binary) and **Windows 11 x64** (`solaris-clash.exe` PE32+ cross-compiled directly from Linux via `lxlc --target win64`).
+
+## Screenshots
+
+### Gameplay
+![Solaris Clash Gameplay](docs/screenshots/gameplay.png)
+
+### Title Screen
+![Solaris Clash Title Screen](docs/screenshots/title.png)
 
 ## Features
 
-- **Classic 360° Arcade Feel:** Smooth rotation, responsive forward thrust with gentle damping, and crisp firing — zero key clutter, learn in two seconds.
-- **Reactive Solaris Gravity Grid:** A calm indigo spring-mass lattice that ripples in cyan and gold when shots fire and enemies shatter.
-- **Clean Neon Vector Graphics:** Feathered additive bloom lines, shockwaves, spark bursts, starfield backdrop, and custom vector typography (zero external image or font files).
-- **Procedural Synth Audio:** Real-time retro sci-fi SFX synthesized in pure Lexell over `SDL_OpenAudioDeviceStream`.
-- **3 Clear Enemy Types:**
-  - **Drifters** (Cyan diamonds) — gentle weaving targets on Wave 1+
-  - **Chasers** (Pink chevrons) — steady hunters introduced on Wave 2+
-  - **Splitters** (Gold hexagons) — tough enemies introduced on Wave 3+ that split into 2 agile amber pieces when destroyed
+- **Effortless Auto-Fire & Smart Auto-Aim:** Fly smoothly with **Arrows** or **`W A S D`** while your ship automatically rotates 360° toward the nearest enemy and fires continuously. Move the **Mouse** anytime to aim manually in 360°; pressing any Arrow key smoothly returns to auto-aim.
+- **Dash Through Danger:** Tap **`Space`** (or **Left Click**) for an invulnerable Phase Dash with a glowing cyan afterimage trail.
+- **Shards & Shot Upgrades:** Enemies drop glowing magnetized **Shards** that raise your score multiplier — unlocking **Twin Shot at `×5`** and **Triple Shot at `×15`**.
+- **Reactive Solaris Gravity Grid:** A calm indigo spring-mass lattice that ripples in cyan and gold when shots fire, ships dash, or enemies shatter.
+- **Clean Neon Vector Graphics & Synth Audio:** Feathered additive bloom lines, shockwaves, spark trails, custom vector HUD typography, and real-time retro synth SFX (`SDL_OpenAudioDeviceStream`) — zero external image, font, or sound files.
 - **Memory-Safe & Leak-Checked:** Verified under Lexell's `LXL_CHECK=1` allocator detector.
 
 ## Controls
 
 | Action | Input |
 |---|---|
-| Rotate 360° | `←` / `→` Arrow keys or `A` / `D` |
-| Fly forward | `↑` Arrow key or `W` (`↓` / `S` gently brakes) |
-| Shoot | `Space` |
+| Move | `Arrows` or `W A S D` |
+| Dash / Start / Play Again | `Space` or `Left Click` |
+| Aim | Automatic (move **Mouse** to aim by hand; **Arrows** return to auto-aim) |
 | Pause / Resume | `P` or `Esc` |
-| Restart (from Pause / Game Over) | `R` or `Space` |
+| Restart (from Pause) | `R` |
 | Mute / Unmute Audio | `M` |
 | Toggle Fullscreen | `F11` |
 

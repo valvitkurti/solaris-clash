@@ -19,11 +19,11 @@ Targets both **Linux x86-64** (`~220 KB` native ELF binary) and **Windows 11 x64
 
 | Action | Input |
 |---|---|
-| Move ship | `W A S D` or Arrow keys |
-| Aim | Mouse cursor |
-| Fire plasma | `Left Click` (or `Tab` to toggle Auto-Fire) |
-| Phase Dash (invulnerable burst) | `Space` or `E` |
-| Solar Nova (EMP shockwave) | `Right Click` or `Shift` |
+| Move ship | `W A S D` (or `↑` / `↓` thrust along ship angle) |
+| Rotate & Aim 360° | **Mouse** or `←` / `→` Arrow keys |
+| Shoot | **Left Click** or `Space` (`F` / `Tab` toggles Auto-Fire) |
+| Phase Dash (invulnerable burst) | `Shift` |
+| Solar Nova (EMP shockwave) | **Right Click** or `E` |
 | Pause / Resume | `P` or `Esc` |
 | Quick Restart (from Pause / Game Over) | `R` |
 | Mute / Unmute Audio | `M` |

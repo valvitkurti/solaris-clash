@@ -32,6 +32,7 @@ extern "SDL3" fn SDL_SaveBMP(surf: ptr, path: &str): bool
 extern "SDL3" fn SDL_DestroySurface(surf: ptr)
 
 extern "SDL3" fn SDL_PollEvent(ev: ptr): bool
+extern "SDL3" fn SDL_GetMouseState(x: ptr, y: ptr): u32
 extern "SDL3" fn SDL_HideCursor(): bool
 extern "SDL3" fn SDL_ShowCursor(): bool
 
@@ -73,8 +74,10 @@ const SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK: u32 = 0xffffffff
 pub const SC_A = 4
 pub const SC_D = 7
 pub const SC_E = 8
+pub const SC_F = 9
 pub const SC_M = 16
 pub const SC_P = 19
+pub const SC_Q = 20
 pub const SC_R = 21
 pub const SC_S = 22
 pub const SC_W = 26
@@ -99,6 +102,7 @@ pub type Input = record {
     pub keysPressed: []bool
     pub mouseX: float
     pub mouseY: float
+    pub mouseMoved: bool
     pub mouseLeft: bool
     pub mouseRight: bool
     pub mouseLeftPressed: bool
@@ -117,6 +121,7 @@ pub fn newInput(w: int, h: int): Input {
         keysPressed: array(NUM_KEYS, false),
         mouseX: float(w) * 0.5f,
         mouseY: float(h) * 0.5f,
+        mouseMoved: false,
         mouseLeft: false,
         mouseRight: false,
         mouseLeftPressed: false,
@@ -134,6 +139,7 @@ pub fn (inp: mut &Input) beginFrame() {
     for i in 0..NUM_KEYS { inp.keysPressed[i] = false }
     inp.mouseLeftPressed = false
     inp.mouseRightPressed = false
+    inp.mouseMoved = false
     inp.resized = false
 }
 
@@ -275,8 +281,13 @@ pub fn (a: mut &App) pollEvents(inp: mut &Input) {
             let my = math.fromBits32(a.evBuf.getI32(8))
             let sx = float(inp.pxW) / float(max(1, inp.winW))
             let sy = float(inp.pxH) / float(max(1, inp.winH))
-            inp.mouseX = mx * sx
-            inp.mouseY = my * sy
+            let nx = mx * sx
+            let ny = my * sy
+            if (nx - inp.mouseX).abs() + (ny - inp.mouseY).abs() > 1.5f {
+                inp.mouseMoved = true
+            }
+            inp.mouseX = nx
+            inp.mouseY = ny
         } else if ty == SDL_EVENT_MOUSE_BUTTON_DOWN || ty == SDL_EVENT_MOUSE_BUTTON_UP {
             let btn = int(ffi.peek(p, 24))
             let down = int(ffi.peek(p, 25)) != 0
@@ -296,6 +307,19 @@ pub fn (a: mut &App) pollEvents(inp: mut &Input) {
         }
     }
     a.querySizes(inp)
+    // Sync live pointer coordinates via SDL_GetMouseState for smooth HiDPI/Wayland aiming
+    let _mb = SDL_GetMouseState(a.wBuf.ptr(), a.hBuf.ptr())
+    let smx = math.fromBits32(a.wBuf.getI32(0))
+    let smy = math.fromBits32(a.hBuf.getI32(0))
+    let sx = float(inp.pxW) / float(max(1, inp.winW))
+    let sy = float(inp.pxH) / float(max(1, inp.winH))
+    let curX = smx * sx
+    let curY = smy * sy
+    if (curX - inp.mouseX).abs() + (curY - inp.mouseY).abs() > 1.5f {
+        inp.mouseMoved = true
+    }
+    inp.mouseX = curX
+    inp.mouseY = curY
 }
 
 pub fn (a: &App) toggleFullscreen() {
@@ -418,7 +442,7 @@ pub fn (b: mut &Batch) line(x0: float, y0: float, x1: float, y1: float, width: f
     b.quad(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, c)
 }
 
-// Soft feathered neon segment: alpha-faded outer bloom wings + bright inner core.
+// Crisp, clean feathered neon segment: soft bloom wings + bright inner core.
 pub fn (b: mut &Batch) glowLine(x0: float, y0: float, x1: float, y1: float, width: float, c: m.Color) {
     let dx = x1 - x0
     let dy = y1 - y0
@@ -427,9 +451,9 @@ pub fn (b: mut &Batch) glowLine(x0: float, y0: float, x1: float, y1: float, widt
     let nx = -dy / l
     let ny = dx / l
     let hw = width * 0.5f
-    let gw = width * 1.95f
+    let gw = width * 1.55f
     let zero = c.withAlpha(0.0f)
-    let mid = c.withAlpha(c.a * 0.42f)
+    let mid = c.withAlpha(c.a * 0.30f)
 
     // Left soft bloom feather (outer 0 -> inner mid)
     b.tri(x0 + nx * gw, y0 + ny * gw, zero, x1 + nx * gw, y1 + ny * gw, zero, x1 + nx * hw, y1 + ny * hw, mid)
@@ -440,8 +464,8 @@ pub fn (b: mut &Batch) glowLine(x0: float, y0: float, x1: float, y1: float, widt
 
     // Main neon body + hot core
     b.quad(x0 + nx * hw, y0 + ny * hw, x1 + nx * hw, y1 + ny * hw, x1 - nx * hw, y1 - ny * hw, x0 - nx * hw, y0 - ny * hw, c)
-    let cw = hw * 0.45f
-    let core = m.rgba(m.lerp(c.r, 1.0f, 0.58f), m.lerp(c.g, 1.0f, 0.58f), m.lerp(c.b, 1.0f, 0.58f), c.a * 0.92f)
+    let cw = hw * 0.42f
+    let core = m.rgba(m.lerp(c.r, 1.0f, 0.55f), m.lerp(c.g, 1.0f, 0.55f), m.lerp(c.b, 1.0f, 0.55f), c.a * 0.88f)
     b.quad(x0 + nx * cw, y0 + ny * cw, x1 + nx * cw, y1 + ny * cw, x1 - nx * cw, y1 - ny * cw, x0 - nx * cw, y0 - ny * cw, core)
 }
 

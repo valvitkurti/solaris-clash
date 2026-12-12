@@ -178,6 +178,8 @@ pub type Game = record {
     pub hitstop: float
     pub flashAlpha: float
     pub autoFire: bool
+    pub keyboardAim: bool
+    pub hintTimer: float
     pub cursorX: float
     pub cursorY: float
     pub fireRecoil: float
@@ -275,7 +277,9 @@ pub fn newGame(seed: u64): Game {
         hitstop: 0.0f,
         flashAlpha: 0.0f,
         autoFire: false,
-        cursorX: WORLD_W * 0.5f + 120.0f,
+        keyboardAim: false,
+        hintTimer: 0.0f,
+        cursorX: WORLD_W * 0.5f + 140.0f,
         cursorY: WORLD_H * 0.5f,
         fireRecoil: 0.0f,
         persistScore: true
@@ -351,6 +355,7 @@ pub fn (g: mut &Game) startRun(sfx: mut &audio.Synth) {
     g.hitstop = 0.0f
     g.flashAlpha = 0.0f
     g.fireRecoil = 0.0f
+    g.hintTimer = 5.5f
 
     g.beginWave(1, sfx)
 }
@@ -498,9 +503,9 @@ fn (g: mut &Game) addScore(pts: int, x: float, y: float, col: m.Color) {
             g.addPopup(g.player.x, g.player.y - 62.0f, "EXTRA SHIP!", m.rgb(0.3f, 1.0f, 0.6f), 22.0f)
         }
     }
-    if pts >= 250 {
-        g.addPopup(x, y - 10.0f, "+" + pts.toStr(), col, 14.0f)
-    }
+    let _x = x
+    let _y = y
+    let _col = col
 }
 
 fn (g: mut &Game) killEnemy(idx: int, sfx: mut &audio.Synth, fromNova: bool) {
@@ -518,8 +523,8 @@ fn (g: mut &Game) killEnemy(idx: int, sfx: mut &audio.Synth, fromNova: bool) {
     g.spawnBurst(e.x, e.y, pCount, 90.0f, if big { 420.0f } else { 300.0f }, col, if big { 0.72f } else { 0.48f })
     g.grid.applyImpulse(e.x, e.y, if big { 190.0f } else { 125.0f }, if big { 520.0f } else { 310.0f })
     g.addShockwave(e.x, e.y, if big { 115.0f } else { 62.0f }, if big { 4.2f } else { 2.6f }, col.withAlpha(0.85f), false)
-    g.shake = min(22.0f, g.shake + (if big { 8.5f } else { 3.2f }))
-    if big && !fromNova { g.hitstop = max(g.hitstop, 0.032f) }
+    g.shake = min(10.0f, g.shake + (if big { 4.8f } else { 1.8f }))
+    if big && !fromNova { g.hitstop = max(g.hitstop, 0.025f) }
     if !fromNova { sfx.playExplode(big) }
 
     // Drop magnetized Solar Shards (gems)
@@ -555,9 +560,9 @@ fn (g: mut &Game) triggerNova(sfx: mut &audio.Synth) {
     if g.novas <= 0 { return }
     g.novas -= 1
     g.player.invuln = max(g.player.invuln, 0.75f)
-    g.flashAlpha = 0.65f
-    g.shake = 18.0f
-    g.hitstop = 0.045f
+    g.flashAlpha = 0.45f
+    g.shake = 10.0f
+    g.hitstop = 0.035f
     g.grid.applyImpulse(g.player.x, g.player.y, 460.0f, 920.0f)
     g.addShockwave(g.player.x, g.player.y, 620.0f, 10.0f, m.rgb(1.0f, 0.86f, 0.32f), true)
     g.addShockwave(g.player.x, g.player.y, 480.0f, 5.0f, m.rgb(0.45f, 0.95f, 1.0f), false)
@@ -574,9 +579,9 @@ fn (g: mut &Game) damagePlayer(sfx: mut &audio.Synth) {
     g.multiplier = max(1, g.multiplier / 2)
     g.gemProgress = 0
     g.lastWeaponTier = weaponTierForMult(g.multiplier)
-    g.shake = 22.0f
-    g.flashAlpha = 0.72f
-    g.hitstop = 0.06f
+    g.shake = 11.0f
+    g.flashAlpha = 0.50f
+    g.hitstop = 0.045f
     g.grid.applyImpulse(g.player.x, g.player.y, 380.0f, 800.0f)
     g.spawnBurst(g.player.x, g.player.y, 48, 120.0f, 520.0f, m.rgb(1.0f, 0.30f, 0.35f), 0.8f)
     g.addShockwave(g.player.x, g.player.y, 260.0f, 6.0f, m.rgb(1.0f, 0.35f, 0.45f), false)
@@ -715,44 +720,77 @@ pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, worldMouseX: float, wor
         g.state = STATE_PAUSED
         return
     }
-    if inp.pressed(sdl.SC_TAB) {
+    if inp.pressed(sdl.SC_TAB) || inp.pressed(sdl.SC_F) {
         g.autoFire = !g.autoFire
         let label = if g.autoFire { "AUTO-FIRE ON" } else { "AUTO-FIRE OFF" }
         g.addPopup(g.player.x, g.player.y - 32.0f, label, m.rgb(0.4f, 0.9f, 1.0f), 15.0f)
     }
 
-    g.shake = max(0.0f, g.shake - dt * 36.0f)
+    g.shake = max(0.0f, g.shake - dt * 28.0f)
     g.flashAlpha = max(0.0f, g.flashAlpha - dt * 2.4f)
     g.fireRecoil = max(0.0f, g.fireRecoil - dt * 8.0f)
     if g.waveBannerTimer > 0.0f { g.waveBannerTimer = max(0.0f, g.waveBannerTimer - dt) }
+    if g.hintTimer > 0.0f { g.hintTimer = max(0.0f, g.hintTimer - dt) }
 
-    // Read movement direction & handle emergency abilities before hitstop so
-    // Dash and Solar Nova inputs are never swallowed during impact freeze frames.
+    // ---- 360-degree Smooth Rotation (Mouse OR Left/Right Arrows) ----
+    let rotLeft = inp.held(sdl.SC_LEFT)
+    let rotRight = inp.held(sdl.SC_RIGHT)
+    if rotLeft || rotRight {
+        g.keyboardAim = true
+        let turnSpeed = 4.6f
+        if rotLeft { g.player.aimAngle = m.wrapAngle(g.player.aimAngle - turnSpeed * dt) }
+        if rotRight { g.player.aimAngle = m.wrapAngle(g.player.aimAngle + turnSpeed * dt) }
+    } else if inp.mouseMoved {
+        g.keyboardAim = false
+    }
+
+    if g.keyboardAim {
+        let fwd = m.vec2FromAngle(g.player.aimAngle)
+        g.cursorX = m.clamp(g.player.x + fwd.x * 155.0f, ARENA_L + 12.0f, ARENA_R - 12.0f)
+        g.cursorY = m.clamp(g.player.y + fwd.y * 155.0f, ARENA_T + 12.0f, ARENA_B - 12.0f)
+    } else {
+        let dxm = worldMouseX - g.player.x
+        let dym = worldMouseY - g.player.y
+        if dxm * dxm + dym * dym > 9.0f {
+            let targetAim = dym.atan2(dxm)
+            g.player.aimAngle = m.wrapAngle(m.approachAngle(g.player.aimAngle, targetAim, 24.0f * dt))
+        }
+    }
+
+    // ---- Movement (WASD strafing + optional Up/Down thrust along facing angle) ----
     var mx = 0.0f
     var my = 0.0f
-    if inp.held(sdl.SC_W) || inp.held(sdl.SC_UP) { my -= 1.0f }
-    if inp.held(sdl.SC_S) || inp.held(sdl.SC_DOWN) { my += 1.0f }
-    if inp.held(sdl.SC_A) || inp.held(sdl.SC_LEFT) { mx -= 1.0f }
-    if inp.held(sdl.SC_D) || inp.held(sdl.SC_RIGHT) { mx += 1.0f }
+    if inp.held(sdl.SC_W) { my -= 1.0f }
+    if inp.held(sdl.SC_S) { my += 1.0f }
+    if inp.held(sdl.SC_A) { mx -= 1.0f }
+    if inp.held(sdl.SC_D) { mx += 1.0f }
+    if inp.held(sdl.SC_UP) {
+        let f = m.vec2FromAngle(g.player.aimAngle)
+        mx += f.x
+        my += f.y
+    }
+    if inp.held(sdl.SC_DOWN) {
+        let f = m.vec2FromAngle(g.player.aimAngle)
+        mx -= f.x
+        my -= f.y
+    }
     let moveDir = m.vec2(mx, my).norm()
 
-    g.player.aimAngle = (worldMouseY - g.player.y).atan2(worldMouseX - g.player.x)
-
-    // Phase Dash (Space or E)
-    if (inp.pressed(sdl.SC_SPACE) || inp.pressed(sdl.SC_E)) && g.player.dashCd <= 0.0f && g.player.dashTimer <= 0.0f {
+    // Phase Dash (Shift) — checked before hitstop so emergency dodges never drop
+    if (inp.pressed(sdl.SC_LSHIFT) || inp.pressed(sdl.SC_RSHIFT)) && g.player.dashCd <= 0.0f && g.player.dashTimer <= 0.0f {
         let dir = if moveDir.lenSq() > 0.01f { moveDir } else { m.vec2FromAngle(g.player.aimAngle) }
         g.player.dashDx = dir.x
         g.player.dashDy = dir.y
         g.player.dashTimer = 0.19f
-        g.player.dashCd = 1.35f
+        g.player.dashCd = 1.30f
         g.player.invuln = max(g.player.invuln, 0.25f)
-        g.grid.applyImpulse(g.player.x, g.player.y, 150.0f, 340.0f)
-        g.spawnBurst(g.player.x, g.player.y, 16, 60.0f, 240.0f, m.rgb(0.25f, 0.95f, 1.0f), 0.35f)
+        g.grid.applyImpulse(g.player.x, g.player.y, 140.0f, 300.0f)
+        g.spawnBurst(g.player.x, g.player.y, 14, 60.0f, 220.0f, m.rgb(0.25f, 0.95f, 1.0f), 0.32f)
         sfx.playDash()
     }
 
-    // Solar Nova (Right Click or Shift)
-    if inp.mouseRightPressed || inp.pressed(sdl.SC_LSHIFT) || inp.pressed(sdl.SC_RSHIFT) {
+    // Solar Nova (Right Click or E) — checked before hitstop
+    if inp.mouseRightPressed || inp.pressed(sdl.SC_E) {
         g.triggerNova(sfx)
     }
 
@@ -820,9 +858,10 @@ pub fn (g: mut &Game) update(dt: float, inp: &sdl.Input, worldMouseX: float, wor
         })
     }
 
-    // Firing
-    if (inp.mouseLeft || g.autoFire) && g.player.fireCd <= 0.0f {
+    // Firing (Left Click, Space, or Auto-Fire)
+    if (inp.mouseLeft || inp.held(sdl.SC_SPACE) || g.autoFire) && g.player.fireCd <= 0.0f {
         g.fireWeapon(sfx)
+        if g.hintTimer > 1.5f { g.hintTimer = 1.5f }
     }
 
     // Combo decay

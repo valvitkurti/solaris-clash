@@ -14,14 +14,14 @@
 
 ## 2. Core Gameplay Loop
 
-1. **Fly & Aim:** Pilot the Solaris Interceptor across a bounded `1280x720` neon arena (`WASD`/Arrows + Mouse).
-2. **Destroy & Harvest:** Defeat escalating enemy waves to spawn glowing **Solar Shards**. Flying close magnetizes shards to the ship, escalating the **Score Multiplier** (`x1` → `x32`).
+1. **Fly & Rotate 360°:** Pilot the Solaris Interceptor across a bounded `1280x720` neon arena (`W A S D`), rotating and aiming smoothly in any 360° angle with either **Mouse** or **`←` / `→` Arrows**.
+2. **Destroy & Harvest:** Defeat escalating enemy waves (`Left Click` or `Space`) to spawn glowing **Solar Shards**. Flying close magnetizes shards to the ship, escalating the **Score Multiplier** (`x1` → `x32`).
 3. **Evolve Weapons:** Higher multipliers dynamically upgrade the ship's plasma cannons:
    - `x1–x3` (**Tier 1**): Twin Cyan Plasma
    - `x4–x7` (**Tier 2**): Tri-Beam Solar Spread
    - `x8–x15` (**Tier 3**): Quad Nova Barrage
    - `x16+` (**Tier 4**): Solaris Overdrive (5-way golden plasma storm)
-4. **Survive with Skill:** Use **Phase Dash** (`Space`/`E`) for brief invulnerability and repositioning, or trigger a **Solar Nova** (`Right Click`/`Shift`) to clear emergencies and earn massive burst points.
+4. **Survive with Skill:** Use **Phase Dash** (`Shift`) for brief invulnerability and repositioning, or trigger a **Solar Nova** (`Right Click`/`E`) to clear emergencies and earn massive burst points.
 5. **Milestones:** Extra Solar Nova every `15,000` points (max 5); Extra Ship every `40,000` points (max 5).
 
 ### Enemy Roster

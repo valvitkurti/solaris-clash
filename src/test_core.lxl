@@ -106,14 +106,36 @@ fn testStateTransitionsAndCombat() {
     g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
     assert(len(g.bullets) == 5)
 
-    // Phase dash grants invulnerability & spawns afterimage ghosts
+    // Phase dash (Shift) grants invulnerability & spawns afterimage ghosts
     g.autoFire = false
-    inp.keysPressed[sdl.SC_SPACE] = true
+    inp.keysPressed[sdl.SC_LSHIFT] = true
     g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
-    inp.keysPressed[sdl.SC_SPACE] = false
+    inp.keysPressed[sdl.SC_LSHIFT] = false
     assert(g.player.dashTimer > 0.0f)
     assert(g.player.invuln > 0.0f)
     assert(len(g.ghosts) > 0)
+
+    // Keyboard 360-degree rotation (Right Arrow) smoothly rotates aimAngle & Space fires along it
+    let angleBefore = g.player.aimAngle
+    inp.keysHeld[sdl.SC_RIGHT] = true
+    for rstep in 0..10 {
+        let _rs = rstep
+        g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
+    }
+    inp.keysHeld[sdl.SC_RIGHT] = false
+    assert(g.keyboardAim)
+    assert((g.player.aimAngle - angleBefore).abs() > 0.5f)
+    g.bullets = []
+    g.player.fireCd = 0.0f
+    inp.keysHeld[sdl.SC_SPACE] = true
+    g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
+    inp.keysHeld[sdl.SC_SPACE] = false
+    assert(len(g.bullets) > 0)
+    // Mouse motion seamlessly returns to mouse aiming
+    inp.mouseMoved = true
+    g.update(0.016f, &inp, g.player.x + 200.0f, g.player.y, mut &sfx)
+    inp.mouseMoved = false
+    assert(!g.keyboardAim)
 
     // Splitter splits into 3 shards when killed by bullets
     g.enemies = []

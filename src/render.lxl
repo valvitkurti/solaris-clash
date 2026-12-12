@@ -156,64 +156,61 @@ fn drawReticle(b: mut &sdl.Batch, x: float, y: float, recoil: float, t: float) {
 }
 
 fn drawHud(alphaB: mut &sdl.Batch, glowB: mut &sdl.Batch, g: &game.Game, muted: bool) {
-    // Top HUD bar backdrop
-    alphaB.rect(0.0f, 0.0f, game.WORLD_W, 56.0f, m.rgba(0.03f, 0.05f, 0.11f, 0.78f))
-    glowB.line(0.0f, 56.0f, game.WORLD_W, 56.0f, 1.5f, m.rgba(0.22f, 0.65f, 0.95f, 0.45f))
+    // Clean, spacious top HUD bar
+    alphaB.rect(0.0f, 0.0f, game.WORLD_W, 54.0f, m.rgba(0.02f, 0.04f, 0.09f, 0.84f))
+    glowB.line(0.0f, 54.0f, game.WORLD_W, 54.0f, 1.2f, m.rgba(0.24f, 0.68f, 0.96f, 0.36f))
 
-    // Left: SCORE & BEST
-    font.drawText(glowB, "SCORE", 42.0f, 10.0f, 11.0f, m.rgba(0.55f, 0.78f, 1.0f, 0.85f), false)
-    font.drawText(glowB, &g.score.toStr(), 42.0f, 25.0f, 22.0f, m.rgb(0.95f, 0.98f, 1.0f), true)
+    // Left: SCORE
+    font.drawText(glowB, "SCORE", 44.0f, 9.0f, 10.0f, m.rgba(0.55f, 0.78f, 1.0f, 0.78f), false)
+    font.drawText(glowB, &g.score.toStr(), 44.0f, 23.0f, 22.0f, m.rgb(0.96f, 0.98f, 1.0f), false)
 
-    font.drawText(glowB, "BEST", 250.0f, 10.0f, 11.0f, m.rgba(1.0f, 0.82f, 0.35f, 0.8f), false)
-    font.drawText(glowB, &g.highScore.toStr(), 250.0f, 27.0f, 18.0f, m.rgb(1.0f, 0.86f, 0.42f), false)
-
-    // Center-Left: MULTIPLIER + combo decay bar
+    // Multiplier badge + combo decay bar
     let multCol = if g.multiplier >= 16 {
-        m.rgb(1.0f, 0.85f, 0.20f)
+        m.rgb(1.0f, 0.86f, 0.22f)
     } else if g.multiplier >= 8 {
-        m.rgb(1.0f, 0.38f, 0.82f)
+        m.rgb(1.0f, 0.40f, 0.82f)
     } else if g.multiplier >= 4 {
-        m.rgb(0.25f, 0.96f, 1.0f)
+        m.rgb(0.28f, 0.96f, 1.0f)
     } else {
-        m.rgb(0.75f, 0.88f, 1.0f)
+        m.rgba(0.68f, 0.84f, 1.0f, 0.88f)
     }
-    font.drawCentered(glowB, &("X" + g.multiplier.toStr()), 510.0f, 12.0f, 26.0f, multCol, g.multiplier >= 4)
+    font.drawCentered(glowB, &("X" + g.multiplier.toStr()), 310.0f, 13.0f, 24.0f, multCol, g.multiplier >= 4)
     if g.multiplier > 1 {
         let frac = m.clamp(g.comboTimer / 4.6f, 0.0f, 1.0f)
-        glowB.rect(470.0f, 44.0f, 80.0f * frac, 3.5f, multCol)
+        glowB.rect(275.0f, 43.0f, 70.0f * frac, 3.0f, multCol)
     }
 
     // Center: WAVE
-    font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), 660.0f, 16.0f, 22.0f, m.rgb(0.42f, 0.92f, 1.0f), true)
+    font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), game.WORLD_W * 0.5f, 16.0f, 20.0f, m.rgb(0.46f, 0.92f, 1.0f), false)
 
-    // Right-Center: DASH cooldown bar
-    let dashReady = 1.0f - m.clamp(g.player.dashCd / 1.35f, 0.0f, 1.0f)
-    let dashCol = if dashReady >= 0.99f { m.rgb(0.28f, 1.0f, 0.85f) } else { m.rgba(0.30f, 0.65f, 0.85f, 0.65f) }
-    font.drawText(glowB, "DASH", 795.0f, 12.0f, 11.0f, dashCol, false)
-    alphaB.rect(795.0f, 30.0f, 92.0f, 8.0f, m.rgba(0.10f, 0.16f, 0.28f, 0.9f))
-    glowB.rect(795.0f, 30.0f, 92.0f * dashReady, 8.0f, dashCol)
+    // Right-Center: DASH bar
+    let dashReady = 1.0f - m.clamp(g.player.dashCd / 1.30f, 0.0f, 1.0f)
+    let dashCol = if dashReady >= 0.99f { m.rgb(0.28f, 1.0f, 0.85f) } else { m.rgba(0.30f, 0.62f, 0.82f, 0.55f) }
+    font.drawText(glowB, "DASH", 810.0f, 11.0f, 10.0f, dashCol, false)
+    alphaB.rect(810.0f, 28.0f, 84.0f, 7.0f, m.rgba(0.10f, 0.16f, 0.28f, 0.9f))
+    glowB.rect(810.0f, 28.0f, 84.0f * dashReady, 7.0f, dashCol)
 
-    // Right: NOVAS (gold starbursts) + LIVES (mini ships)
-    font.drawText(glowB, "NOVA", 930.0f, 12.0f, 11.0f, m.rgb(1.0f, 0.82f, 0.28f), false)
+    // Right: NOVAS + SHIPS
+    font.drawText(glowB, "NOVA", 936.0f, 11.0f, 10.0f, m.rgb(1.0f, 0.82f, 0.30f), false)
     for ni in 0..g.novas {
-        let nx = 938.0f + float(ni) * 22.0f
-        let ny = 35.0f
-        glowB.glowRing(nx, ny, 6.5f, 1.8f, 10, m.rgb(1.0f, 0.84f, 0.24f))
-        glowB.radialDisc(nx, ny, 3.2f, 8, m.rgb(1.0f, 0.98f, 0.8f), m.rgba(1.0f, 0.8f, 0.2f, 0.0f))
+        let nx = 944.0f + float(ni) * 20.0f
+        let ny = 33.0f
+        glowB.ring(nx, ny, 6.0f, 1.6f, 12, m.rgb(1.0f, 0.84f, 0.28f))
+        glowB.radialDisc(nx, ny, 2.8f, 8, m.rgb(1.0f, 0.98f, 0.82f), m.rgba(1.0f, 0.8f, 0.2f, 0.0f))
     }
 
-    font.drawText(glowB, "SHIPS", 1085.0f, 12.0f, 11.0f, m.rgb(0.35f, 0.92f, 1.0f), false)
+    font.drawText(glowB, "SHIPS", 1090.0f, 11.0f, 10.0f, m.rgb(0.38f, 0.92f, 1.0f), false)
     for li in 0..g.lives {
-        let lx = 1098.0f + float(li) * 26.0f
-        let ly = 35.0f
-        drawShipPoly(glowB, lx, ly, -m.PI * 0.5f, 0.58f, m.rgb(0.35f, 0.95f, 1.0f), false)
+        let lx = 1102.0f + float(li) * 24.0f
+        let ly = 33.0f
+        drawShipPoly(glowB, lx, ly, -m.PI * 0.5f, 0.54f, m.rgb(0.38f, 0.94f, 1.0f), false)
     }
 
-    // Bottom thin status strip
-    let autoTxt = if g.autoFire { "AUTO-FIRE: ON [TAB]" } else { "AUTO-FIRE: OFF [TAB]" }
-    let sndTxt = if muted { "SOUND: MUTED [M]" } else { "SOUND: ON [M]" }
-    let hint = autoTxt + "   " + sndTxt + "   PAUSE [P]   FULLSCREEN [F11]"
-    font.drawCentered(glowB, &hint, game.WORLD_W * 0.5f, 699.0f, 11.0f, m.rgba(0.45f, 0.65f, 0.88f, 0.65f), false)
+    // Quiet single corner hint instead of a cluttered bottom bar
+    let muteTag = if muted { "MUTED  " } else { "" }
+    let autoTag = if g.autoFire { "AUTO-FIRE  " } else { "" }
+    let corner = autoTag + muteTag + "P: PAUSE"
+    font.drawRight(glowB, &corner, game.ARENA_R, 699.0f, 10.0f, m.rgba(0.45f, 0.64f, 0.86f, 0.52f), false)
 }
 
 pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: mut &sdl.Batch, vp: Viewport, muted: bool) {
@@ -330,8 +327,15 @@ pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: 
         drawShipPoly(glowB, gh.x, gh.y, gh.angle, 1.0f, m.rgba(0.25f, 0.95f, 1.0f, u * 0.55f), false)
     }
 
-    // Player Ship
+    // Player Ship + subtle 360-degree laser sightline
     if g.state != game.STATE_TITLE && g.player.alive {
+        let fwdAim = m.vec2FromAngle(g.player.aimAngle)
+        let sightStartX = g.player.x + fwdAim.x * 22.0f
+        let sightStartY = g.player.y + fwdAim.y * 22.0f
+        let sightEndX = g.player.x + fwdAim.x * 135.0f
+        let sightEndY = g.player.y + fwdAim.y * 135.0f
+        glowB.line(sightStartX, sightStartY, sightEndX, sightEndY, 1.2f, m.rgba(0.35f, 0.92f, 1.0f, 0.24f))
+
         let blinkSkip = (g.player.invuln > 0.0f && g.player.dashTimer <= 0.0f && (int(g.time * 22.0f) % 2 == 0))
         if !blinkSkip {
             let shipCol = if g.player.dashTimer > 0.0f {
@@ -339,7 +343,7 @@ pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: 
             } else {
                 m.rgb(0.92f, 0.97f, 1.0f)
             }
-            glowB.radialDisc(g.player.x, g.player.y, 34.0f, 14, m.rgba(0.22f, 0.75f, 1.0f, 0.24f), m.rgba(0.22f, 0.75f, 1.0f, 0.0f))
+            glowB.radialDisc(g.player.x, g.player.y, 30.0f, 14, m.rgba(0.22f, 0.75f, 1.0f, 0.20f), m.rgba(0.22f, 0.75f, 1.0f, 0.0f))
             drawShipPoly(glowB, g.player.x, g.player.y, g.player.aimAngle, 1.0f, shipCol, true)
             // Thruster flame cone
             if g.player.thrust > 0.1f {
@@ -355,20 +359,26 @@ pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: 
             }
         }
         if g.player.invuln > 0.0f {
-            glowB.glowRing(g.player.x, g.player.y, 24.0f + (g.time * 12.0f).sin() * 2.0f, 2.0f, 20, m.rgba(0.35f, 0.95f, 1.0f, 0.65f))
+            glowB.ring(g.player.x, g.player.y, 24.0f + (g.time * 10.0f).sin() * 1.5f, 1.8f, 22, m.rgba(0.35f, 0.95f, 1.0f, 0.58f))
         }
     }
 
-    // Floating score / milestone popups
+    // Floating milestone popups
     for pop in g.popups {
         let u = m.clamp(pop.life / pop.maxLife, 0.0f, 1.0f)
         font.drawCentered(glowB, &pop.text, pop.x, pop.y, pop.scale, pop.col.withAlpha(u), false)
     }
 
-    // Wave announcement banner
+    // Clean, non-intrusive wave banner near top of arena
     if g.state == game.STATE_PLAYING && g.waveBannerTimer > 0.0f {
-        let a = min(1.0f, g.waveBannerTimer * 1.4f)
-        font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), game.WORLD_W * 0.5f, 155.0f, 44.0f, m.rgba(1.0f, 0.88f, 0.35f, a), true)
+        let a = min(1.0f, g.waveBannerTimer * 1.3f)
+        font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), game.WORLD_W * 0.5f, 90.0f, 28.0f, m.rgba(1.0f, 0.88f, 0.38f, a * 0.92f), true)
+    }
+
+    // Gentle fade-out onboarding hint during first seconds of Wave 1
+    if g.state == game.STATE_PLAYING && g.wave == 1 && g.hintTimer > 0.0f {
+        let ha = m.clamp(g.hintTimer * 0.65f, 0.0f, 0.80f)
+        font.drawCentered(glowB, "AIM 360: MOUSE OR ARROWS   SHOOT: CLICK OR SPACE", game.WORLD_W * 0.5f, 646.0f, 13.0f, m.rgba(0.68f, 0.90f, 1.0f, ha), false)
     }
 
     // Screen flash (Solar Nova / shield hit)
@@ -390,42 +400,57 @@ pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: 
     }
 
     if g.state == game.STATE_TITLE {
-        alphaB.rect(240.0f, 145.0f, 800.0f, 430.0f, m.rgba(0.03f, 0.05f, 0.13f, 0.82f))
-        glowB.glowLine(240.0f, 145.0f, 1040.0f, 145.0f, 2.2f, m.rgb(0.28f, 0.86f, 1.0f))
-        glowB.glowLine(240.0f, 575.0f, 1040.0f, 575.0f, 2.2f, m.rgb(1.0f, 0.76f, 0.24f))
+        alphaB.rect(280.0f, 125.0f, 720.0f, 470.0f, m.rgba(0.02f, 0.04f, 0.11f, 0.88f))
+        glowB.glowLine(280.0f, 125.0f, 1000.0f, 125.0f, 2.0f, m.rgb(0.28f, 0.86f, 1.0f))
+        glowB.glowLine(280.0f, 595.0f, 1000.0f, 595.0f, 2.0f, m.rgb(1.0f, 0.78f, 0.28f))
 
-        let hue = (g.time * 0.08f) - (g.time * 0.08f).floor()
-        let accent = m.hsv(hue, 0.72f, 1.0f, 1.0f)
-        font.drawCentered(glowB, "SOLARIS CLASH", game.WORLD_W * 0.5f, 195.0f, 62.0f, m.rgb(1.0f, 0.88f, 0.36f), true)
-        font.drawCentered(glowB, "TWIN-STICK NEON ARENA", game.WORLD_W * 0.5f, 278.0f, 20.0f, accent, true)
+        font.drawCentered(glowB, "SOLARIS CLASH", game.WORLD_W * 0.5f, 165.0f, 54.0f, m.rgb(1.0f, 0.88f, 0.38f), true)
+        font.drawCentered(glowB, "360 NEON ARENA SHOOTER", game.WORLD_W * 0.5f, 236.0f, 16.0f, m.rgb(0.40f, 0.90f, 1.0f), false)
 
-        font.drawCentered(glowB, "WASD / ARROWS : FLY      MOUSE + CLICK : FIRE", game.WORLD_W * 0.5f, 348.0f, 15.0f, m.rgb(0.75f, 0.90f, 1.0f), false)
-        font.drawCentered(glowB, "SPACE / E : PHASE DASH    RIGHT CLICK / SHIFT : SOLAR NOVA", game.WORLD_W * 0.5f, 380.0f, 15.0f, m.rgb(0.75f, 0.90f, 1.0f), false)
-        font.drawCentered(glowB, "TAB : AUTO-FIRE    M : MUTE    F11 : FULLSCREEN", game.WORLD_W * 0.5f, 412.0f, 14.0f, m.rgba(0.60f, 0.78f, 0.98f, 0.85f), false)
+        // Clean, easy-to-scan two-column controls list
+        let lblCol = m.rgb(1.0f, 0.84f, 0.36f)
+        let keyCol = m.rgb(0.86f, 0.94f, 1.0f)
+        let lx = 345.0f
+        let rx = 530.0f
+
+        font.drawText(glowB, "MOVE", lx, 294.0f, 15.0f, lblCol, false)
+        font.drawText(glowB, "W A S D", rx, 294.0f, 15.0f, keyCol, false)
+
+        font.drawText(glowB, "ROTATE 360", lx, 332.0f, 15.0f, lblCol, false)
+        font.drawText(glowB, "MOUSE  OR  LEFT / RIGHT ARROWS", rx, 332.0f, 15.0f, keyCol, false)
+
+        font.drawText(glowB, "SHOOT", lx, 370.0f, 15.0f, lblCol, false)
+        font.drawText(glowB, "LEFT CLICK  OR  SPACE  [F: AUTO]", rx, 370.0f, 15.0f, keyCol, false)
+
+        font.drawText(glowB, "DASH / NOVA", lx, 408.0f, 15.0f, lblCol, false)
+        font.drawText(glowB, "SHIFT  /  RIGHT CLICK OR E", rx, 408.0f, 15.0f, keyCol, false)
+
+        font.drawCentered(glowB, "P: PAUSE    M: MUTE    F11: FULLSCREEN", game.WORLD_W * 0.5f, 464.0f, 12.0f, m.rgba(0.55f, 0.74f, 0.94f, 0.75f), false)
 
         if g.highScore > 0 {
-            font.drawCentered(glowB, &("HIGH SCORE: " + g.highScore.toStr()), game.WORLD_W * 0.5f, 456.0f, 18.0f, m.rgb(1.0f, 0.84f, 0.30f), false)
+            font.drawCentered(glowB, &("BEST SCORE: " + g.highScore.toStr()), game.WORLD_W * 0.5f, 498.0f, 15.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
         }
 
-        let pulse = 0.55f + 0.45f * (g.time * 4.5f).sin()
-        font.drawCentered(glowB, "CLICK OR PRESS ENTER TO LAUNCH", game.WORLD_W * 0.5f, 512.0f, 22.0f, m.rgba(0.35f, 1.0f, 0.85f, pulse), true)
+        let pulse = 0.60f + 0.40f * (g.time * 4.0f).sin()
+        font.drawCentered(glowB, "CLICK OR PRESS ENTER TO PLAY", game.WORLD_W * 0.5f, 540.0f, 20.0f, m.rgba(0.35f, 1.0f, 0.84f, pulse), true)
     } else if g.state == game.STATE_PAUSED {
-        alphaB.rect(390.0f, 230.0f, 500.0f, 240.0f, m.rgba(0.03f, 0.05f, 0.13f, 0.88f))
-        glowB.glowLine(390.0f, 230.0f, 890.0f, 230.0f, 2.2f, m.rgb(0.32f, 0.88f, 1.0f))
-        glowB.glowLine(390.0f, 470.0f, 890.0f, 470.0f, 2.2f, m.rgb(0.32f, 0.88f, 1.0f))
-        font.drawCentered(glowB, "PAUSED", game.WORLD_W * 0.5f, 275.0f, 44.0f, m.rgb(0.95f, 0.98f, 1.0f), true)
-        font.drawCentered(glowB, "P / ESC : RESUME", game.WORLD_W * 0.5f, 355.0f, 18.0f, m.rgb(0.45f, 0.95f, 1.0f), false)
-        font.drawCentered(glowB, "R : RESTART RUN", game.WORLD_W * 0.5f, 395.0f, 18.0f, m.rgb(1.0f, 0.84f, 0.32f), false)
+        alphaB.rect(390.0f, 225.0f, 500.0f, 255.0f, m.rgba(0.02f, 0.04f, 0.11f, 0.90f))
+        glowB.glowLine(390.0f, 225.0f, 890.0f, 225.0f, 2.0f, m.rgb(0.32f, 0.88f, 1.0f))
+        glowB.glowLine(390.0f, 480.0f, 890.0f, 480.0f, 2.0f, m.rgb(0.32f, 0.88f, 1.0f))
+        font.drawCentered(glowB, "PAUSED", game.WORLD_W * 0.5f, 265.0f, 40.0f, m.rgb(0.95f, 0.98f, 1.0f), true)
+        font.drawCentered(glowB, "P OR ESC : RESUME", game.WORLD_W * 0.5f, 342.0f, 16.0f, m.rgb(0.45f, 0.95f, 1.0f), false)
+        font.drawCentered(glowB, "R : RESTART RUN", game.WORLD_W * 0.5f, 378.0f, 16.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
+        font.drawCentered(glowB, "F : AUTO-FIRE   M : MUTE", game.WORLD_W * 0.5f, 422.0f, 13.0f, m.rgba(0.60f, 0.78f, 0.95f, 0.80f), false)
     } else if g.state == game.STATE_GAMEOVER {
-        alphaB.rect(310.0f, 180.0f, 660.0f, 350.0f, m.rgba(0.05f, 0.03f, 0.10f, 0.88f))
-        glowB.glowLine(310.0f, 180.0f, 970.0f, 180.0f, 2.4f, m.rgb(1.0f, 0.28f, 0.42f))
-        glowB.glowLine(310.0f, 530.0f, 970.0f, 530.0f, 2.4f, m.rgb(1.0f, 0.28f, 0.42f))
-        font.drawCentered(glowB, "SIGNAL LOST", game.WORLD_W * 0.5f, 220.0f, 48.0f, m.rgb(1.0f, 0.34f, 0.46f), true)
-        font.drawCentered(glowB, &("FINAL SCORE : " + g.score.toStr()), game.WORLD_W * 0.5f, 305.0f, 24.0f, m.rgb(1.0f, 1.0f, 1.0f), true)
-        font.drawCentered(glowB, &("HIGH SCORE  : " + g.highScore.toStr()), game.WORLD_W * 0.5f, 348.0f, 20.0f, m.rgb(1.0f, 0.84f, 0.32f), false)
-        font.drawCentered(glowB, &("WAVE REACHED: " + g.wave.toStr()), game.WORLD_W * 0.5f, 388.0f, 18.0f, m.rgb(0.42f, 0.92f, 1.0f), false)
-        let pulse = 0.55f + 0.45f * (g.time * 4.5f).sin()
-        font.drawCentered(glowB, "PRESS R OR CLICK TO PLAY AGAIN", game.WORLD_W * 0.5f, 458.0f, 20.0f, m.rgba(0.35f, 1.0f, 0.82f, pulse), true)
+        alphaB.rect(320.0f, 185.0f, 640.0f, 340.0f, m.rgba(0.04f, 0.03f, 0.09f, 0.90f))
+        glowB.glowLine(320.0f, 185.0f, 960.0f, 185.0f, 2.0f, m.rgb(1.0f, 0.32f, 0.44f))
+        glowB.glowLine(320.0f, 525.0f, 960.0f, 525.0f, 2.0f, m.rgb(1.0f, 0.32f, 0.44f))
+        font.drawCentered(glowB, "GAME OVER", game.WORLD_W * 0.5f, 224.0f, 44.0f, m.rgb(1.0f, 0.36f, 0.48f), true)
+        font.drawCentered(glowB, &("SCORE : " + g.score.toStr()), game.WORLD_W * 0.5f, 304.0f, 24.0f, m.rgb(1.0f, 1.0f, 1.0f), false)
+        font.drawCentered(glowB, &("BEST  : " + g.highScore.toStr()), game.WORLD_W * 0.5f, 346.0f, 19.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
+        font.drawCentered(glowB, &("WAVE  : " + g.wave.toStr()), game.WORLD_W * 0.5f, 384.0f, 17.0f, m.rgb(0.45f, 0.92f, 1.0f), false)
+        let pulse = 0.60f + 0.40f * (g.time * 4.0f).sin()
+        font.drawCentered(glowB, "CLICK OR PRESS R TO PLAY AGAIN", game.WORLD_W * 0.5f, 456.0f, 19.0f, m.rgba(0.35f, 1.0f, 0.84f, pulse), true)
     }
 
     // Custom glowing aim reticle during active gameplay

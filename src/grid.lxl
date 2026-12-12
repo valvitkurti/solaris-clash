@@ -147,9 +147,9 @@ pub fn (g: mut &Grid) update(dt: float) {
 pub fn (g: &Grid) draw(b: mut &sdl.Batch, t: float) {
     let cols = g.cols
     let rows = g.rows
-    let baseCol = m.rgba(0.11f, 0.22f, 0.48f, 0.30f)
-    let hotCol = m.rgba(0.25f, 0.85f, 1.0f, 0.88f)
-    let solarCol = m.rgba(1.0f, 0.74f, 0.22f, 0.95f)
+    let baseCol = m.rgba(0.10f, 0.22f, 0.45f, 0.16f)
+    let hotCol = m.rgba(0.24f, 0.84f, 1.0f, 0.72f)
+    let solarCol = m.rgba(1.0f, 0.76f, 0.26f, 0.82f)
 
     // Horizontal lines
     for r in 0..rows {
@@ -158,15 +158,15 @@ pub fn (g: &Grid) draw(b: mut &sdl.Batch, t: float) {
         for c in 0..cols - 1 {
             let a = g.nodes[rowOff + c]
             let nb = g.nodes[rowOff + c + 1]
-            let disp = ((a.x - a.rx).abs() + (a.y - a.ry).abs() + (nb.x - nb.rx).abs() + (nb.y - nb.ry).abs()) * 0.032f
-            let e = m.clamp(max(a.energy, nb.energy) * 0.7f + disp, 0.0f, 1.4f)
+            let disp = ((a.x - a.rx).abs() + (a.y - a.ry).abs() + (nb.x - nb.rx).abs() + (nb.y - nb.ry).abs()) * 0.028f
+            let e = m.clamp(max(a.energy, nb.energy) * 0.65f + disp, 0.0f, 1.4f)
             let col = if e < 0.7f {
                 m.lerpColor(baseCol, hotCol, e / 0.7f)
             } else {
                 m.lerpColor(hotCol, solarCol, (e - 0.7f) / 0.7f)
             }
-            let alphaBoost = if major { 1.35f } else { 0.82f }
-            let w = if major { 1.45f + e * 0.9f } else { 1.0f + e * 0.75f }
+            let alphaBoost = if major { 1.35f } else { 0.80f }
+            let w = if major { 1.15f + e * 0.7f } else { 0.85f + e * 0.6f }
             b.line(a.x, a.y, nb.x, nb.y, w, col.withAlpha(col.a * alphaBoost))
         }
     }
@@ -177,15 +177,15 @@ pub fn (g: &Grid) draw(b: mut &sdl.Batch, t: float) {
         for r in 0..rows - 1 {
             let a = g.nodes[r * cols + c]
             let nb = g.nodes[(r + 1) * cols + c]
-            let disp = ((a.x - a.rx).abs() + (a.y - a.ry).abs() + (nb.x - nb.rx).abs() + (nb.y - nb.ry).abs()) * 0.032f
-            let e = m.clamp(max(a.energy, nb.energy) * 0.7f + disp, 0.0f, 1.4f)
+            let disp = ((a.x - a.rx).abs() + (a.y - a.ry).abs() + (nb.x - nb.rx).abs() + (nb.y - nb.ry).abs()) * 0.028f
+            let e = m.clamp(max(a.energy, nb.energy) * 0.65f + disp, 0.0f, 1.4f)
             let col = if e < 0.7f {
                 m.lerpColor(baseCol, hotCol, e / 0.7f)
             } else {
                 m.lerpColor(hotCol, solarCol, (e - 0.7f) / 0.7f)
             }
-            let alphaBoost = if major { 1.35f } else { 0.82f }
-            let w = if major { 1.45f + e * 0.9f } else { 1.0f + e * 0.75f }
+            let alphaBoost = if major { 1.35f } else { 0.80f }
+            let w = if major { 1.15f + e * 0.7f } else { 0.85f + e * 0.6f }
             b.line(a.x, a.y, nb.x, nb.y, w, col.withAlpha(col.a * alphaBoost))
         }
     }

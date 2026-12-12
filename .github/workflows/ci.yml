@@ -11,15 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install build dependencies
+      - name: Install build and runtime dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc libsdl3-dev || true
+          sudo apt-get install -y gcc libsdl3-0 zip
 
-      - name: Bootstrap Lexell toolchain
-        run: ./scripts/setup-lexell.sh
-
-      - name: Run unit and integration tests (LXL_CHECK=1)
+      - name: Run unit and integration tests (auto-bootstraps Lexell, LXL_CHECK=1)
         run: ./scripts/test.sh
 
       - name: Build Linux native binary
@@ -31,8 +28,11 @@ jobs:
       - name: Run offscreen smoke test
         run: LXL_CHECK=1 SDL_VIDEODRIVER=offscreen ./build/solaris-clash --smoke-test
 
-      - name: Upload Windows 11 artifact
+      - name: Verify release packaging
+        run: ./scripts/package-release.sh --version ci
+
+      - name: Upload packaged build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: solaris-clash-win64
-          path: build/solaris-clash.exe
+          name: solaris-clash-ci-packages
+          path: dist/*

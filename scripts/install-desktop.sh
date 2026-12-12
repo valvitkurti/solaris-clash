@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BIN_SRC="$ROOT/build/solaris-clash"
-ICON_SRC="$ROOT/assets/solaris-clash.svg"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if [[ ! -x "$BIN_SRC" ]]; then
-    echo "Building Solaris Clash first..."
-    "$ROOT/scripts/build.sh"
+# Works both from the git repository (scripts/install-desktop.sh)
+# and from an extracted GitHub Release tarball (install-desktop.sh beside solaris-clash).
+if [[ -x "$SCRIPT_DIR/solaris-clash" && -f "$SCRIPT_DIR/assets/solaris-clash.svg" ]]; then
+    ROOT="$SCRIPT_DIR"
+    BIN_SRC="$SCRIPT_DIR/solaris-clash"
+    ICON_SRC="$SCRIPT_DIR/assets/solaris-clash.svg"
+else
+    ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+    BIN_SRC="$ROOT/build/solaris-clash"
+    ICON_SRC="$ROOT/assets/solaris-clash.svg"
+    if [[ ! -x "$BIN_SRC" ]]; then
+        echo "Building Solaris Clash first..."
+        "$ROOT/scripts/build.sh"
+    fi
 fi
 
 INSTALL_DATA="$HOME/.local/share/solaris-clash"

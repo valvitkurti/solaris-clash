@@ -1,0 +1,106 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release version tag (e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  SDL3_VERSION: '3.4.22'
+  SDL3_WIN64_URL: 'https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22-win32-x64.zip'
+  SDL3_WIN64_SHA256: '274a51d063f1e66dc4a529af80e52e5f9de382be3f045b84f0560d76b277f417'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Install build and runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libsdl3-0 zip unzip
+
+      - name: Bootstrap Lexell toolchain
+        run: ./scripts/setup-lexell.sh
+
+      - name: Run unit and integration tests (LXL_CHECK=1)
+        run: ./scripts/test.sh
+
+      - name: Build Linux x86-64 and Windows 11 x64 binaries
+        run: |
+          ./scripts/build.sh
+          ./scripts/build-win64.sh
+
+      - name: Run offscreen smoke test
+        run: LXL_CHECK=1 SDL_VIDEODRIVER=offscreen ./build/solaris-clash --smoke-test
+
+      - name: Fetch and verify official SDL3.dll (Windows x64)
+        id: sdl3
+        run: |
+          mkdir -p /tmp/sdl3-win64
+          curl -fsSL "$SDL3_WIN64_URL" -o /tmp/sdl3-win64/sdl3.zip
+          echo "$SDL3_WIN64_SHA256  /tmp/sdl3-win64/sdl3.zip" | sha256sum -c -
+          unzip -q /tmp/sdl3-win64/sdl3.zip -d /tmp/sdl3-win64/extracted
+          DLL_PATH="$(find /tmp/sdl3-win64/extracted -type f -name 'SDL3.dll' | head -n 1)"
+          if [[ -z "$DLL_PATH" ]]; then
+            echo "Error: SDL3.dll not found inside official SDL3 archive" >&2
+            exit 1
+          fi
+          LIC_PATH="$(find /tmp/sdl3-win64/extracted -type f -iname '*license*' | head -n 1 || true)"
+          echo "dll=$DLL_PATH" >> "$GITHUB_OUTPUT"
+          echo "license=$LIC_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Package release archives
+        run: |
+          ARGS=(--version "${{ steps.meta.outputs.tag }}" --sdl3-dll "${{ steps.sdl3.outputs.dll }}")
+          if [[ -n "${{ steps.sdl3.outputs.license }}" ]]; then
+            ARGS+=(--sdl3-license "${{ steps.sdl3.outputs.license }}")
+          fi
+          ./scripts/package-release.sh "${ARGS[@]}"
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          cat > /tmp/release-notes.md <<EOF
+          ## Solaris Clash ${TAG}
+
+          Ready-to-play builds — **no Lexell compiler setup required**:
+
+          - **Windows 11 (x64):** Download \`solaris-clash-${TAG}-win64.zip\`, extract it, and double-click \`solaris-clash.exe\` (official SDL3 ${SDL3_VERSION} \`SDL3.dll\` is already bundled).
+          - **Linux (x86-64):** Download \`solaris-clash-${TAG}-linux-x86_64.tar.gz\`, extract it, ensure \`libSDL3.so.0\` is installed (\`sdl3\` / \`libsdl3-0\` / \`SDL3\`), and run \`./solaris-clash\` (or \`./install-desktop.sh\` to add it to your App Launcher).
+
+          SHA-256 checksums are included in \`SHA256SUMS.txt\`.
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --target "${GITHUB_SHA}" \
+              --title "Solaris Clash ${TAG}" \
+              --notes-file /tmp/release-notes.md
+          fi

@@ -6,8 +6,8 @@ LXLC="$ROOT/.toolchain/lexell/lexell/compiler/out/lxlc"
 LXL_LIB="$ROOT/.toolchain/lexell/lexell/lib"
 
 if [[ ! -x "$LXLC" ]]; then
-    echo "Lexell compiler not found. Run ./scripts/setup-lexell.sh first." >&2
-    exit 1
+    echo "Lexell compiler not found — bootstrapping into .toolchain/lexell ..."
+    "$ROOT/scripts/setup-lexell.sh"
 fi
 
 mkdir -p "$ROOT/build"

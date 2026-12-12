@@ -33,31 +33,51 @@ Targets both **Linux x86-64** (`~205 KB` native ELF binary) and **Windows 11 x64
 | Mute / Unmute Audio | `M` |
 | Toggle Fullscreen | `F11` |
 
-## Quick Start (Linux)
+## Download & Play (Recommended — No Compiler Setup)
 
-**Requirements:** `gcc`, `git`, and `libSDL3` (`sdl3` on Arch/Omarchy, `libsdl3-dev` on Ubuntu/Debian).
+Grab the latest prebuilt archive from [**GitHub Releases**](https://github.com/valvitkurti/solaris-clash/releases):
+
+### Windows 11 (x64)
+1. Download **`solaris-clash-<version>-win64.zip`**.
+2. Extract it anywhere — official x64 **`SDL3.dll`** is already bundled inside.
+3. Double-click **`solaris-clash.exe`**.
+
+### Linux (x86-64)
+1. Make sure the **SDL3** runtime library (`libSDL3.so.0`) is installed:
+   - **Arch / Omarchy:** `sudo pacman -S sdl3`
+   - **Ubuntu 25.10+ / Debian Trixie+:** `sudo apt install libsdl3-0`
+   - **Fedora:** `sudo dnf install SDL3`
+2. Download and extract **`solaris-clash-<version>-linux-x86_64.tar.gz`**.
+3. Run **`./solaris-clash`** (or **`./install-desktop.sh`** to add Solaris Clash with its icon to your App Launcher).
+
+## Build from Source (Linux x86-64)
+
+Building from source requires **Linux x86-64**, `git`, `gcc`, and `libSDL3.so.0`. You do **not** need Lexell pre-installed — `./scripts/build.sh` automatically clones and bootstraps the pinned Lexell compiler into `.toolchain/lexell` on first run (~1 minute; subsequent rebuilds take ~0.1s).
 
 ```bash
-# 1. Bootstrap the project-local Lexell compiler into .toolchain/lexell
-./scripts/setup-lexell.sh
-
-# 2. Build the optimized Linux native binary
+# 1. Build the optimized Linux native binary (auto-bootstraps Lexell on first run)
 ./scripts/build.sh
 
-# 3. Play!
+# 2. Play!
 ./build/solaris-clash
 
-# 4. (Optional) Install into your Linux / Omarchy App Launcher (Games category)
+# 3. (Optional) Install into your Linux / Omarchy App Launcher (Games category)
 ./scripts/install-desktop.sh
 ```
 
-## Cross-Compiling for Windows 11 (x64)
+## Cross-Compiling & Packaging for Windows 11 (x64)
+
+From Linux x86-64:
 
 ```bash
+# Produces build/solaris-clash.exe (PE32+ importing KERNEL32.dll, WS2_32.dll, and SDL3.dll)
 ./scripts/build-win64.sh
+
+# Package both Linux & Windows release archives into dist/
+./scripts/package-release.sh --version v0.1.0 --sdl3-dll /path/to/SDL3.dll
 ```
 
-Produces `build/solaris-clash.exe` (PE32+ importing only `KERNEL32.dll`, `WS2_32.dll`, and `SDL3.dll`). Place the official x64 `SDL3.dll` from [libsdl-org/SDL Releases](https://github.com/libsdl-org/SDL/releases) next to `solaris-clash.exe` and run it on Windows 11.
+When running a locally cross-compiled `build/solaris-clash.exe` on Windows 11, place the official x64 `SDL3.dll` from [libsdl-org/SDL Releases](https://github.com/libsdl-org/SDL/releases) next to it. Tagging a release (`v*`) automatically publishes both archives (with `SDL3.dll` bundled and SHA-256 verified) via [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ## Running Tests
 

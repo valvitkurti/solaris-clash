@@ -2,7 +2,7 @@
 
 ## Overview
 - **Project:** `solaris-clash`
-- **Repository:** `https://github.com/valvitkurti/solaris-clash` (private)
+- **Repository:** `https://github.com/valvitkurti/solaris-clash` (public)
 - **Goal:** Solaris Clash — a neon twin-stick sci-fi arcade arena shooter written in [Lexell](https://github.com/busterwood/lexell) using SDL3 hardware-accelerated 2D rendering and procedural synth audio, targeting both Linux x86-64 and Windows 11 x64.
 
 ## Isolation & Environment
@@ -11,11 +11,12 @@
 - Stay strictly within this project directory; do not reference or modify files in sibling projects.
 
 ## Commands
-- **Bootstrap Lexell:** `./scripts/setup-lexell.sh`
-- **Build (Linux):** `./scripts/build.sh`
+- **Build (Linux, auto-bootstraps Lexell):** `./scripts/build.sh`
 - **Run (Linux):** `./build/solaris-clash`
 - **Build (Windows 11 x64):** `./scripts/build-win64.sh`
+- **Package releases (`dist/`):** `./scripts/package-release.sh --version <ver> [--sdl3-dll <path>]`
 - **Test (with leak check):** `./scripts/test.sh`
+- **Bootstrap Lexell explicitly:** `./scripts/setup-lexell.sh`
 
 ## Architecture
 - `src/sdl.lxl` — SDL3 FFI wrapper (window, hardware 2D renderer, `SDL_RenderGeometry`, events, audio stream, timing)

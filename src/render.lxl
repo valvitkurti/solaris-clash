@@ -1,7 +1,4 @@
-// render: Multi-pass hardware-accelerated neon rendering for Solaris Clash.
-// Pass 1 (BLEND_ALPHA): deep-space backdrop, HUD dim panels, overlays.
-// Pass 2 (BLEND_ADD): glowing Solaris gravity grid, ships, enemies, lasers,
-// shockwaves, particles, and vector arcade typography.
+// render: Clean, crisp neon rendering for Solaris Clash.
 
 import "./math2d" as m
 import "./sdl"
@@ -23,22 +20,12 @@ pub fn computeViewport(pxW: int, pxH: int): Viewport {
     return Viewport{scale: s, offX: ox, offY: oy}
 }
 
-pub fn screenToWorld(vp: Viewport, sx: float, sy: float): m.Vec2 {
-    return m.vec2(
-        (sx - vp.offX) / max(0.001f, vp.scale),
-        (sy - vp.offY) / max(0.001f, vp.scale)
-    )
-}
-
 fn drawShipPoly(b: mut &sdl.Batch, cx: float, cy: float, angle: float, scale: float, col: m.Color, glow: bool) {
-    // Sleek Solaris interceptor silhouette
     let pts: []m.Vec2 = [
-        m.vec2(17.0f, 0.0f),
-        m.vec2(-5.0f, 13.0f),
-        m.vec2(-14.0f, 10.0f),
-        m.vec2(-8.0f, 0.0f),
-        m.vec2(-14.0f, -10.0f),
-        m.vec2(-5.0f, -13.0f)
+        m.vec2(18.0f, 0.0f),
+        m.vec2(-12.0f, 12.0f),
+        m.vec2(-7.0f, 0.0f),
+        m.vec2(-12.0f, -12.0f)
     ]
     let n = len(pts)
     for i in 0..n {
@@ -50,179 +37,79 @@ fn drawShipPoly(b: mut &sdl.Batch, cx: float, cy: float, angle: float, scale: fl
             b.line(cx + a.x, cy + a.y, cx + nb.x, cy + nb.y, 2.0f * scale, col)
         }
     }
-    // Cockpit core accent
-    let nose = m.vec2(8.0f * scale, 0.0f).rot(angle)
-    let tail = m.vec2(-4.0f * scale, 0.0f).rot(angle)
-    b.line(cx + tail.x, cy + tail.y, cx + nose.x, cy + nose.y, 2.2f * scale, m.rgba(1.0f, 0.96f, 0.85f, col.a))
 }
 
-fn drawEnemy(b: mut &sdl.Batch, e: game.Enemy, t: float) {
+fn drawEnemy(b: mut &sdl.Batch, e: game.Enemy) {
     let baseCol = game.enemyColor(e.kind)
     let col = if e.flash > 0.0f { m.rgb(1.0f, 1.0f, 1.0f) } else { baseCol }
     let r = e.radius
 
-    // Subtle ambient halo underneath every enemy
-    b.radialDisc(e.x, e.y, r * 1.9f, 12, col.withAlpha(0.18f), col.withAlpha(0.0f))
+    b.radialDisc(e.x, e.y, r * 1.75f, 12, col.withAlpha(0.16f), col.withAlpha(0.0f))
 
     if e.kind == game.EN_DRIFTER {
-        // Electric cyan diamond + inner rotated square
         for i in 0..4 {
             let a0 = e.angle + float(i) * (m.PI * 0.5f)
             let a1 = e.angle + float(i + 1) * (m.PI * 0.5f)
-            b.glowLine(e.x + a0.cos() * r, e.y + a0.sin() * r, e.x + a1.cos() * r, e.y + a1.sin() * r, 2.3f, col)
+            b.glowLine(e.x + a0.cos() * r, e.y + a0.sin() * r, e.x + a1.cos() * r, e.y + a1.sin() * r, 2.2f, col)
         }
-        let ir = r * 0.48f
-        for i in 0..4 {
-            let a0 = -e.angle + float(i) * (m.PI * 0.5f) + 0.785f
-            let a1 = -e.angle + float(i + 1) * (m.PI * 0.5f) + 0.785f
-            b.line(e.x + a0.cos() * ir, e.y + a0.sin() * ir, e.x + a1.cos() * ir, e.y + a1.sin() * ir, 1.6f, col.withAlpha(0.8f))
-        }
-    } else if e.kind == game.EN_SEEKER {
-        // Sharp magenta hunting chevron
+    } else if e.kind == game.EN_CHASER {
         let p0 = m.vec2(r * 1.25f, 0.0f).rot(e.angle)
-        let p1 = m.vec2(-r * 0.95f, r * 0.95f).rot(e.angle)
+        let p1 = m.vec2(-r * 0.95f, r * 0.92f).rot(e.angle)
         let p2 = m.vec2(-r * 0.35f, 0.0f).rot(e.angle)
-        let p3 = m.vec2(-r * 0.95f, -r * 0.95f).rot(e.angle)
-        b.glowLine(e.x + p0.x, e.y + p0.y, e.x + p1.x, e.y + p1.y, 2.4f, col)
-        b.glowLine(e.x + p1.x, e.y + p1.y, e.x + p2.x, e.y + p2.y, 2.4f, col)
-        b.glowLine(e.x + p2.x, e.y + p2.y, e.x + p3.x, e.y + p3.y, 2.4f, col)
-        b.glowLine(e.x + p3.x, e.y + p3.y, e.x + p0.x, e.y + p0.y, 2.4f, col)
+        let p3 = m.vec2(-r * 0.95f, -r * 0.92f).rot(e.angle)
+        b.glowLine(e.x + p0.x, e.y + p0.y, e.x + p1.x, e.y + p1.y, 2.3f, col)
+        b.glowLine(e.x + p1.x, e.y + p1.y, e.x + p2.x, e.y + p2.y, 2.3f, col)
+        b.glowLine(e.x + p2.x, e.y + p2.y, e.x + p3.x, e.y + p3.y, 2.3f, col)
+        b.glowLine(e.x + p3.x, e.y + p3.y, e.x + p0.x, e.y + p0.y, 2.3f, col)
     } else if e.kind == game.EN_SPLITTER {
-        // Solar gold hexagon + spinning triangular core
         for i in 0..6 {
             let a0 = e.angle + float(i) * (m.TAU / 6.0f)
             let a1 = e.angle + float(i + 1) * (m.TAU / 6.0f)
-            b.glowLine(e.x + a0.cos() * r, e.y + a0.sin() * r, e.x + a1.cos() * r, e.y + a1.sin() * r, 2.5f, col)
+            b.glowLine(e.x + a0.cos() * r, e.y + a0.sin() * r, e.x + a1.cos() * r, e.y + a1.sin() * r, 2.4f, col)
         }
-        let ir = r * 0.55f
-        for i in 0..3 {
-            let a0 = -e.angle * 1.5f + float(i) * (m.TAU / 3.0f)
-            let a1 = -e.angle * 1.5f + float(i + 1) * (m.TAU / 3.0f)
-            b.line(e.x + a0.cos() * ir, e.y + a0.sin() * ir, e.x + a1.cos() * ir, e.y + a1.sin() * ir, 2.0f, m.rgb(1.0f, 0.92f, 0.55f))
-        }
-    } else if e.kind == game.EN_SHARD {
-        // Nimble amber triangle shard
+    } else {
         for i in 0..3 {
             let a0 = e.angle + float(i) * (m.TAU / 3.0f)
             let a1 = e.angle + float(i + 1) * (m.TAU / 3.0f)
-            b.glowLine(e.x + a0.cos() * r, e.y + a0.sin() * r, e.x + a1.cos() * r, e.y + a1.sin() * r, 2.1f, col)
+            b.glowLine(e.x + a0.cos() * r, e.y + a0.sin() * r, e.x + a1.cos() * r, e.y + a1.sin() * r, 2.0f, col)
         }
-    } else if e.kind == game.EN_LANCER {
-        // Telegraph laser sight while charging!
-        if e.aiState == 1 {
-            let d = m.vec2FromAngle(e.aimAngle)
-            let pulse = 0.45f + 0.45f * (t * 28.0f).sin()
-            b.line(e.x, e.y, e.x + d.x * 420.0f, e.y + d.y * 420.0f, 1.5f, m.rgba(0.35f, 1.0f, 0.65f, pulse))
-        }
-        // Emerald spear dart
-        let tip = m.vec2(r * 1.5f, 0.0f).rot(e.angle)
-        let wingL = m.vec2(-r * 0.8f, r * 0.68f).rot(e.angle)
-        let tail = m.vec2(-r * 1.15f, 0.0f).rot(e.angle)
-        let wingR = m.vec2(-r * 0.8f, -r * 0.68f).rot(e.angle)
-        b.glowLine(e.x + tip.x, e.y + tip.y, e.x + wingL.x, e.y + wingL.y, 2.4f, col)
-        b.glowLine(e.x + wingL.x, e.y + wingL.y, e.x + tail.x, e.y + tail.y, 2.2f, col)
-        b.glowLine(e.x + tail.x, e.y + tail.y, e.x + wingR.x, e.y + wingR.y, 2.2f, col)
-        b.glowLine(e.x + wingR.x, e.y + wingR.y, e.x + tip.x, e.y + tip.y, 2.4f, col)
-    } else {
-        // EN_SINGULARITY: pulsing ultraviolet gravity vortex
-        let pulse = 1.0f + 0.12f * (t * 8.0f).sin()
-        b.glowRing(e.x, e.y, r * pulse, 3.2f, 24, col)
-        b.ring(e.x, e.y, r * 0.56f, 2.0f, 18, m.rgb(1.0f, 0.72f, 1.0f))
-        for k in 0..4 {
-            let a = e.angle + float(k) * (m.PI * 0.5f)
-            let p0 = m.vec2FromAngle(a).scale(r * 0.56f)
-            let p1 = m.vec2FromAngle(a + 0.5f).scale(r * 1.25f)
-            b.line(e.x + p0.x, e.y + p0.y, e.x + p1.x, e.y + p1.y, 2.2f, col.withAlpha(0.85f))
-        }
-        // HP arc indicator for tough singularity
-        let hpFrac = float(e.hp) / float(max(1, e.maxHp))
-        let barW = 36.0f
-        b.rect(e.x - barW * 0.5f, e.y - r - 12.0f, barW * hpFrac, 3.0f, m.rgb(0.95f, 0.45f, 1.0f))
     }
-}
-
-fn drawReticle(b: mut &sdl.Batch, x: float, y: float, recoil: float, t: float) {
-    let r = 11.0f + recoil * 5.0f
-    let col = m.rgba(1.0f, 0.88f, 0.35f, 0.92f)
-    b.ring(x, y, r, 1.5f, 16, col.withAlpha(0.65f))
-    let spin = t * 1.2f
-    for i in 0..4 {
-        let a = spin + float(i) * (m.PI * 0.5f)
-        let c = a.cos()
-        let s = a.sin()
-        b.line(x + c * (r - 4.0f), y + s * (r - 4.0f), x + c * (r + 5.0f), y + s * (r + 5.0f), 1.8f, col)
-    }
-    b.radialDisc(x, y, 2.3f, 8, m.rgb(1.0f, 1.0f, 1.0f), col.withAlpha(0.0f))
 }
 
 fn drawHud(alphaB: mut &sdl.Batch, glowB: mut &sdl.Batch, g: &game.Game, muted: bool) {
-    // Clean, spacious top HUD bar
     alphaB.rect(0.0f, 0.0f, game.WORLD_W, 54.0f, m.rgba(0.02f, 0.04f, 0.09f, 0.84f))
-    glowB.line(0.0f, 54.0f, game.WORLD_W, 54.0f, 1.2f, m.rgba(0.24f, 0.68f, 0.96f, 0.36f))
+    glowB.line(0.0f, 54.0f, game.WORLD_W, 54.0f, 1.2f, m.rgba(0.24f, 0.68f, 0.96f, 0.34f))
 
-    // Left: SCORE
+    // Left: SCORE & BEST
     font.drawText(glowB, "SCORE", 44.0f, 9.0f, 10.0f, m.rgba(0.55f, 0.78f, 1.0f, 0.78f), false)
     font.drawText(glowB, &g.score.toStr(), 44.0f, 23.0f, 22.0f, m.rgb(0.96f, 0.98f, 1.0f), false)
 
-    // Multiplier badge + combo decay bar
-    let multCol = if g.multiplier >= 16 {
-        m.rgb(1.0f, 0.86f, 0.22f)
-    } else if g.multiplier >= 8 {
-        m.rgb(1.0f, 0.40f, 0.82f)
-    } else if g.multiplier >= 4 {
-        m.rgb(0.28f, 0.96f, 1.0f)
-    } else {
-        m.rgba(0.68f, 0.84f, 1.0f, 0.88f)
-    }
-    font.drawCentered(glowB, &("X" + g.multiplier.toStr()), 310.0f, 13.0f, 24.0f, multCol, g.multiplier >= 4)
-    if g.multiplier > 1 {
-        let frac = m.clamp(g.comboTimer / 4.6f, 0.0f, 1.0f)
-        glowB.rect(275.0f, 43.0f, 70.0f * frac, 3.0f, multCol)
-    }
+    font.drawText(glowB, "BEST", 260.0f, 9.0f, 10.0f, m.rgba(1.0f, 0.82f, 0.35f, 0.78f), false)
+    font.drawText(glowB, &g.highScore.toStr(), 260.0f, 24.0f, 19.0f, m.rgb(1.0f, 0.86f, 0.42f), false)
 
     // Center: WAVE
-    font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), game.WORLD_W * 0.5f, 16.0f, 20.0f, m.rgb(0.46f, 0.92f, 1.0f), false)
+    font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), game.WORLD_W * 0.5f, 16.0f, 21.0f, m.rgb(0.46f, 0.92f, 1.0f), false)
 
-    // Right-Center: DASH bar
-    let dashReady = 1.0f - m.clamp(g.player.dashCd / 1.30f, 0.0f, 1.0f)
-    let dashCol = if dashReady >= 0.99f { m.rgb(0.28f, 1.0f, 0.85f) } else { m.rgba(0.30f, 0.62f, 0.82f, 0.55f) }
-    font.drawText(glowB, "DASH", 810.0f, 11.0f, 10.0f, dashCol, false)
-    alphaB.rect(810.0f, 28.0f, 84.0f, 7.0f, m.rgba(0.10f, 0.16f, 0.28f, 0.9f))
-    glowB.rect(810.0f, 28.0f, 84.0f * dashReady, 7.0f, dashCol)
-
-    // Right: NOVAS + SHIPS
-    font.drawText(glowB, "NOVA", 936.0f, 11.0f, 10.0f, m.rgb(1.0f, 0.82f, 0.30f), false)
-    for ni in 0..g.novas {
-        let nx = 944.0f + float(ni) * 20.0f
-        let ny = 33.0f
-        glowB.ring(nx, ny, 6.0f, 1.6f, 12, m.rgb(1.0f, 0.84f, 0.28f))
-        glowB.radialDisc(nx, ny, 2.8f, 8, m.rgb(1.0f, 0.98f, 0.82f), m.rgba(1.0f, 0.8f, 0.2f, 0.0f))
-    }
-
-    font.drawText(glowB, "SHIPS", 1090.0f, 11.0f, 10.0f, m.rgb(0.38f, 0.92f, 1.0f), false)
+    // Right: SHIPS
+    font.drawText(glowB, "SHIPS", 1070.0f, 10.0f, 10.0f, m.rgb(0.38f, 0.92f, 1.0f), false)
     for li in 0..g.lives {
-        let lx = 1102.0f + float(li) * 24.0f
-        let ly = 33.0f
-        drawShipPoly(glowB, lx, ly, -m.PI * 0.5f, 0.54f, m.rgb(0.38f, 0.94f, 1.0f), false)
+        let lx = 1084.0f + float(li) * 26.0f
+        let ly = 34.0f
+        drawShipPoly(glowB, lx, ly, -m.PI * 0.5f, 0.56f, m.rgb(0.38f, 0.94f, 1.0f), false)
     }
 
-    // Quiet single corner hint instead of a cluttered bottom bar
-    let muteTag = if muted { "MUTED  " } else { "" }
-    let autoTag = if g.autoFire { "AUTO-FIRE  " } else { "" }
-    let corner = autoTag + muteTag + "P: PAUSE"
-    font.drawRight(glowB, &corner, game.ARENA_R, 699.0f, 10.0f, m.rgba(0.45f, 0.64f, 0.86f, 0.52f), false)
+    let tag = if muted { "MUTED   P: PAUSE" } else { "P: PAUSE" }
+    font.drawRight(glowB, &tag, game.ARENA_R, 699.0f, 10.0f, m.rgba(0.45f, 0.64f, 0.86f, 0.50f), false)
 }
 
 pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: mut &sdl.Batch, vp: Viewport, muted: bool) {
-    // Deep cosmic indigo background
     app.clear(byte(5), byte(7), byte(16))
 
-    // Screen shake offset
     var shX = 0.0f
     var shY = 0.0f
     if g.shake > 0.1f {
-        shX = (g.time * 97.0f).sin() * g.shake
-        shY = (g.time * 131.0f).cos() * g.shake
+        shX = (g.time * 92.0f).sin() * g.shake
+        shY = (g.time * 124.0f).cos() * g.shake
     }
 
     let ox = vp.offX + shX * vp.scale
@@ -230,168 +117,100 @@ pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: 
     alphaB.reset(vp.scale, vp.scale, ox, oy)
     glowB.reset(vp.scale, vp.scale, ox, oy)
 
-    // Subtle cosmic solar nebula glow in center of arena
-    let nebulaPulse = 0.88f + 0.12f * (g.time * 0.9f).sin()
-    glowB.radialDisc(game.WORLD_W * 0.5f, (game.ARENA_T + game.ARENA_B) * 0.5f, 440.0f * nebulaPulse, 24, m.rgba(0.14f, 0.06f, 0.24f, 0.22f), m.rgba(0.02f, 0.03f, 0.09f, 0.0f))
-
-    // Background parallax starfield
+    // Subtle deep-space background stars
     for st in g.stars {
-        let tw = 0.65f + 0.35f * (g.time * 2.5f + st.phase).sin()
-        let c = m.rgba(0.75f, 0.88f, 1.0f, st.bright * tw)
-        glowB.rect(st.x, st.y, st.size, st.size, c)
+        let tw = 0.65f + 0.35f * (g.time * 2.2f + st.phase).sin()
+        glowB.rect(st.x, st.y, st.size, st.size, m.rgba(0.75f, 0.88f, 1.0f, st.bright * tw))
     }
 
     // Reactive Solaris Gravity Grid
     g.grid.draw(glowB, g.time)
 
-    // Glowing arena perimeter border
-    let borderPulse = 0.72f + 0.28f * (g.time * 2.2f).sin()
-    let borderCol = m.rgba(0.26f, 0.78f, 1.0f, 0.68f * borderPulse)
-    glowB.glowLine(game.ARENA_L, game.ARENA_T, game.ARENA_R, game.ARENA_T, 2.2f, borderCol)
-    glowB.glowLine(game.ARENA_R, game.ARENA_T, game.ARENA_R, game.ARENA_B, 2.2f, borderCol)
-    glowB.glowLine(game.ARENA_R, game.ARENA_B, game.ARENA_L, game.ARENA_B, 2.2f, borderCol)
-    glowB.glowLine(game.ARENA_L, game.ARENA_B, game.ARENA_L, game.ARENA_T, 2.2f, borderCol)
+    // Arena frame
+    let borderCol = m.rgba(0.26f, 0.78f, 1.0f, 0.58f)
+    glowB.glowLine(game.ARENA_L, game.ARENA_T, game.ARENA_R, game.ARENA_T, 2.0f, borderCol)
+    glowB.glowLine(game.ARENA_R, game.ARENA_T, game.ARENA_R, game.ARENA_B, 2.0f, borderCol)
+    glowB.glowLine(game.ARENA_R, game.ARENA_B, game.ARENA_L, game.ARENA_B, 2.0f, borderCol)
+    glowB.glowLine(game.ARENA_L, game.ARENA_B, game.ARENA_L, game.ARENA_T, 2.0f, borderCol)
 
-    // Spawn Portals (telegraphed warp-in rings!)
+    // Spawn Portals
     for pt in g.portals {
         let u = 1.0f - m.clamp(pt.timer / pt.maxTimer, 0.0f, 1.0f)
         let col = game.enemyColor(pt.kind)
-        let r = m.lerp(42.0f, 12.0f, u)
-        glowB.glowRing(pt.x, pt.y, r, 2.4f, 18, col.withAlpha(0.3f + 0.7f * u))
-        let cross = r * 0.55f
-        let spin = g.time * 6.0f
-        let ca = spin.cos() * cross
-        let sa = spin.sin() * cross
-        glowB.line(pt.x - ca, pt.y - sa, pt.x + ca, pt.y + sa, 1.8f, col.withAlpha(0.75f))
-        glowB.line(pt.x + sa, pt.y - ca, pt.x - sa, pt.y + ca, 1.8f, col.withAlpha(0.75f))
+        let r = m.lerp(38.0f, 12.0f, u)
+        glowB.ring(pt.x, pt.y, r, 2.0f, 18, col.withAlpha(0.28f + 0.68f * u))
     }
 
-    // Solar Shards (Gems)
-    for gm in g.gems {
-        let blink = if gm.life < 2.0f && (int(g.time * 14.0f) % 2 == 0) { 0.35f } else { 1.0f }
-        let col = m.rgba(0.35f, 1.0f, 0.72f, blink)
-        let r = 6.5f
-        glowB.radialDisc(gm.x, gm.y, r * 2.1f, 8, col.withAlpha(0.22f * blink), col.withAlpha(0.0f))
-        for i in 0..4 {
-            let a0 = gm.spin + float(i) * (m.PI * 0.5f)
-            let a1 = gm.spin + float(i + 1) * (m.PI * 0.5f)
-            glowB.line(gm.x + a0.cos() * r, gm.y + a0.sin() * r, gm.x + a1.cos() * r, gm.y + a1.sin() * r, 2.0f, col)
-        }
-    }
-
-    // Shockwave Rings
+    // Shockwaves
     for sw in g.waves {
         let u = m.clamp(sw.radius / sw.maxRadius, 0.0f, 1.0f)
         let alpha = (1.0f - u) * (1.0f - u)
-        let segs = if sw.maxRadius > 200.0f { 42 } else { 24 }
-        glowB.glowRing(sw.x, sw.y, sw.radius, sw.thickness * (1.0f - u * 0.4f), segs, sw.col.withAlpha(alpha))
+        glowB.glowRing(sw.x, sw.y, sw.radius, sw.thickness * (1.0f - u * 0.4f), 24, sw.col.withAlpha(alpha))
     }
 
     // Particles
     for p in g.particles {
         let u = m.clamp(p.life / p.maxLife, 0.0f, 1.0f)
-        let c = p.col.withAlpha(u)
-        if p.streak {
-            let tailX = p.x - p.vx * 0.032f
-            let tailY = p.y - p.vy * 0.032f
-            glowB.line(tailX, tailY, p.x, p.y, p.size * (0.4f + 0.6f * u), c)
-        } else {
-            glowB.rect(p.x - p.size * 0.5f, p.y - p.size * 0.5f, p.size, p.size, c)
-        }
+        let tailX = p.x - p.vx * 0.028f
+        let tailY = p.y - p.vy * 0.028f
+        glowB.line(tailX, tailY, p.x, p.y, p.size * (0.4f + 0.6f * u), p.col.withAlpha(u))
     }
 
     // Bullets
     for bl in g.bullets {
-        let bCol = if bl.tier >= 4 {
-            m.rgb(1.0f, 0.88f, 0.26f)
-        } else if bl.tier == 3 {
-            m.rgb(1.0f, 0.46f, 0.88f)
-        } else if bl.tier == 2 {
-            m.rgb(0.40f, 1.0f, 0.72f)
-        } else {
-            m.rgb(0.32f, 0.94f, 1.0f)
-        }
         let tailX = bl.x - bl.vx * 0.024f
         let tailY = bl.y - bl.vy * 0.024f
-        glowB.glowLine(tailX, tailY, bl.x, bl.y, 3.0f, bCol)
+        glowB.glowLine(tailX, tailY, bl.x, bl.y, 3.0f, m.rgb(1.0f, 0.90f, 0.32f))
     }
 
     // Enemies
     for e in g.enemies {
-        drawEnemy(glowB, e, g.time)
+        drawEnemy(glowB, e)
     }
 
-    // Dash Ghosts
-    for gh in g.ghosts {
-        let u = m.clamp(gh.life / gh.maxLife, 0.0f, 1.0f)
-        drawShipPoly(glowB, gh.x, gh.y, gh.angle, 1.0f, m.rgba(0.25f, 0.95f, 1.0f, u * 0.55f), false)
-    }
-
-    // Player Ship + subtle 360-degree laser sightline
+    // Player Ship + subtle nose aim indicator
     if g.state != game.STATE_TITLE && g.player.alive {
-        let fwdAim = m.vec2FromAngle(g.player.aimAngle)
-        let sightStartX = g.player.x + fwdAim.x * 22.0f
-        let sightStartY = g.player.y + fwdAim.y * 22.0f
-        let sightEndX = g.player.x + fwdAim.x * 135.0f
-        let sightEndY = g.player.y + fwdAim.y * 135.0f
-        glowB.line(sightStartX, sightStartY, sightEndX, sightEndY, 1.2f, m.rgba(0.35f, 0.92f, 1.0f, 0.24f))
+        let fwd = m.vec2FromAngle(g.player.angle)
+        glowB.line(
+            g.player.x + fwd.x * 22.0f, g.player.y + fwd.y * 22.0f,
+            g.player.x + fwd.x * 86.0f, g.player.y + fwd.y * 86.0f,
+            1.2f, m.rgba(0.45f, 0.92f, 1.0f, 0.25f)
+        )
 
-        let blinkSkip = (g.player.invuln > 0.0f && g.player.dashTimer <= 0.0f && (int(g.time * 22.0f) % 2 == 0))
+        let blinkSkip = (g.player.invuln > 0.0f && (int(g.time * 20.0f) % 2 == 0))
         if !blinkSkip {
-            let shipCol = if g.player.dashTimer > 0.0f {
-                m.rgb(0.45f, 1.0f, 1.0f)
-            } else {
-                m.rgb(0.92f, 0.97f, 1.0f)
-            }
-            glowB.radialDisc(g.player.x, g.player.y, 30.0f, 14, m.rgba(0.22f, 0.75f, 1.0f, 0.20f), m.rgba(0.22f, 0.75f, 1.0f, 0.0f))
-            drawShipPoly(glowB, g.player.x, g.player.y, g.player.aimAngle, 1.0f, shipCol, true)
-            // Thruster flame cone
+            glowB.radialDisc(g.player.x, g.player.y, 28.0f, 14, m.rgba(0.24f, 0.78f, 1.0f, 0.18f), m.rgba(0.24f, 0.78f, 1.0f, 0.0f))
+            drawShipPoly(glowB, g.player.x, g.player.y, g.player.angle, 1.0f, m.rgb(0.94f, 0.98f, 1.0f), true)
             if g.player.thrust > 0.1f {
-                let fl = 12.0f + g.player.thrust * 12.0f + (g.time * 60.0f).sin() * 3.0f
-                let back = m.vec2(-fl - 8.0f, 0.0f).rot(g.player.aimAngle)
-                let pL = m.vec2(-10.0f, 4.5f).rot(g.player.aimAngle)
-                let pR = m.vec2(-10.0f, -4.5f).rot(g.player.aimAngle)
+                let fl = 11.0f + g.player.thrust * 12.0f + (g.time * 55.0f).sin() * 2.5f
+                let back = m.vec2(-fl - 7.0f, 0.0f).rot(g.player.angle)
+                let pL = m.vec2(-9.0f, 4.5f).rot(g.player.angle)
+                let pR = m.vec2(-9.0f, -4.5f).rot(g.player.angle)
                 glowB.tri(
-                    g.player.x + pL.x, g.player.y + pL.y, m.rgba(0.3f, 0.9f, 1.0f, 0.85f),
-                    g.player.x + pR.x, g.player.y + pR.y, m.rgba(0.3f, 0.9f, 1.0f, 0.85f),
+                    g.player.x + pL.x, g.player.y + pL.y, m.rgba(0.35f, 0.92f, 1.0f, 0.85f),
+                    g.player.x + pR.x, g.player.y + pR.y, m.rgba(0.35f, 0.92f, 1.0f, 0.85f),
                     g.player.x + back.x, g.player.y + back.y, m.rgba(1.0f, 0.82f, 0.25f, 0.0f)
                 )
             }
         }
         if g.player.invuln > 0.0f {
-            glowB.ring(g.player.x, g.player.y, 24.0f + (g.time * 10.0f).sin() * 1.5f, 1.8f, 22, m.rgba(0.35f, 0.95f, 1.0f, 0.58f))
+            glowB.ring(g.player.x, g.player.y, 24.0f, 1.6f, 22, m.rgba(0.35f, 0.95f, 1.0f, 0.55f))
         }
     }
 
-    // Floating milestone popups
-    for pop in g.popups {
-        let u = m.clamp(pop.life / pop.maxLife, 0.0f, 1.0f)
-        font.drawCentered(glowB, &pop.text, pop.x, pop.y, pop.scale, pop.col.withAlpha(u), false)
-    }
-
-    // Clean, non-intrusive wave banner near top of arena
     if g.state == game.STATE_PLAYING && g.waveBannerTimer > 0.0f {
-        let a = min(1.0f, g.waveBannerTimer * 1.3f)
-        font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), game.WORLD_W * 0.5f, 90.0f, 28.0f, m.rgba(1.0f, 0.88f, 0.38f, a * 0.92f), true)
+        let a = min(1.0f, g.waveBannerTimer * 1.2f)
+        font.drawCentered(glowB, &("WAVE " + g.wave.toStr()), game.WORLD_W * 0.5f, 92.0f, 28.0f, m.rgba(1.0f, 0.88f, 0.38f, a * 0.92f), true)
     }
 
-    // Gentle fade-out onboarding hint during first seconds of Wave 1
-    if g.state == game.STATE_PLAYING && g.wave == 1 && g.hintTimer > 0.0f {
-        let ha = m.clamp(g.hintTimer * 0.65f, 0.0f, 0.80f)
-        font.drawCentered(glowB, "AIM 360: MOUSE OR ARROWS   SHOOT: CLICK OR SPACE", game.WORLD_W * 0.5f, 646.0f, 13.0f, m.rgba(0.68f, 0.90f, 1.0f, ha), false)
-    }
-
-    // Screen flash (Solar Nova / shield hit)
     if g.flashAlpha > 0.01f {
-        glowB.rect(0.0f, 0.0f, game.WORLD_W, game.WORLD_H, m.rgba(1.0f, 0.92f, 0.72f, g.flashAlpha * 0.45f))
+        glowB.rect(0.0f, 0.0f, game.WORLD_W, game.WORLD_H, m.rgba(1.0f, 0.45f, 0.48f, g.flashAlpha * 0.35f))
     }
 
-    // HUD & Overlays (without screen shake!)
-    // Reset offsets cleanly only after flushing world? Actually draw HUD on top via separate flush!
     alphaB.flush(app, sdl.BLEND_ALPHA)
     glowB.flush(app, sdl.BLEND_ADD)
 
-    // Pass 3: Unshaken HUD, Menus & Aim Reticle
+    // Pass 2: Unshaken HUD & Simple Overlays
     alphaB.reset(vp.scale, vp.scale, vp.offX, vp.offY)
     glowB.reset(vp.scale, vp.scale, vp.offX, vp.offY)
 
@@ -400,62 +219,49 @@ pub fn renderFrame(app: &sdl.App, g: &game.Game, alphaB: mut &sdl.Batch, glowB: 
     }
 
     if g.state == game.STATE_TITLE {
-        alphaB.rect(280.0f, 125.0f, 720.0f, 470.0f, m.rgba(0.02f, 0.04f, 0.11f, 0.88f))
-        glowB.glowLine(280.0f, 125.0f, 1000.0f, 125.0f, 2.0f, m.rgb(0.28f, 0.86f, 1.0f))
-        glowB.glowLine(280.0f, 595.0f, 1000.0f, 595.0f, 2.0f, m.rgb(1.0f, 0.78f, 0.28f))
+        alphaB.rect(310.0f, 150.0f, 660.0f, 420.0f, m.rgba(0.02f, 0.04f, 0.11f, 0.88f))
+        glowB.glowLine(310.0f, 150.0f, 970.0f, 150.0f, 2.0f, m.rgb(0.28f, 0.86f, 1.0f))
+        glowB.glowLine(310.0f, 570.0f, 970.0f, 570.0f, 2.0f, m.rgb(1.0f, 0.78f, 0.28f))
 
-        font.drawCentered(glowB, "SOLARIS CLASH", game.WORLD_W * 0.5f, 165.0f, 54.0f, m.rgb(1.0f, 0.88f, 0.38f), true)
-        font.drawCentered(glowB, "360 NEON ARENA SHOOTER", game.WORLD_W * 0.5f, 236.0f, 16.0f, m.rgb(0.40f, 0.90f, 1.0f), false)
+        font.drawCentered(glowB, "SOLARIS CLASH", game.WORLD_W * 0.5f, 192.0f, 54.0f, m.rgb(1.0f, 0.88f, 0.38f), true)
 
-        // Clean, easy-to-scan two-column controls list
         let lblCol = m.rgb(1.0f, 0.84f, 0.36f)
-        let keyCol = m.rgb(0.86f, 0.94f, 1.0f)
-        let lx = 345.0f
-        let rx = 530.0f
+        let keyCol = m.rgb(0.88f, 0.95f, 1.0f)
+        let lx = 415.0f
+        let rx = 620.0f
 
-        font.drawText(glowB, "MOVE", lx, 294.0f, 15.0f, lblCol, false)
-        font.drawText(glowB, "W A S D", rx, 294.0f, 15.0f, keyCol, false)
+        font.drawText(glowB, "ROTATE", lx, 294.0f, 17.0f, lblCol, false)
+        font.drawText(glowB, "LEFT / RIGHT  OR  A / D", rx, 294.0f, 17.0f, keyCol, false)
 
-        font.drawText(glowB, "ROTATE 360", lx, 332.0f, 15.0f, lblCol, false)
-        font.drawText(glowB, "MOUSE  OR  LEFT / RIGHT ARROWS", rx, 332.0f, 15.0f, keyCol, false)
+        font.drawText(glowB, "FLY", lx, 340.0f, 17.0f, lblCol, false)
+        font.drawText(glowB, "UP  OR  W", rx, 340.0f, 17.0f, keyCol, false)
 
-        font.drawText(glowB, "SHOOT", lx, 370.0f, 15.0f, lblCol, false)
-        font.drawText(glowB, "LEFT CLICK  OR  SPACE  [F: AUTO]", rx, 370.0f, 15.0f, keyCol, false)
-
-        font.drawText(glowB, "DASH / NOVA", lx, 408.0f, 15.0f, lblCol, false)
-        font.drawText(glowB, "SHIFT  /  RIGHT CLICK OR E", rx, 408.0f, 15.0f, keyCol, false)
-
-        font.drawCentered(glowB, "P: PAUSE    M: MUTE    F11: FULLSCREEN", game.WORLD_W * 0.5f, 464.0f, 12.0f, m.rgba(0.55f, 0.74f, 0.94f, 0.75f), false)
+        font.drawText(glowB, "SHOOT", lx, 386.0f, 17.0f, lblCol, false)
+        font.drawText(glowB, "SPACE", rx, 386.0f, 17.0f, keyCol, false)
 
         if g.highScore > 0 {
-            font.drawCentered(glowB, &("BEST SCORE: " + g.highScore.toStr()), game.WORLD_W * 0.5f, 498.0f, 15.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
+            font.drawCentered(glowB, &("BEST SCORE: " + g.highScore.toStr()), game.WORLD_W * 0.5f, 452.0f, 15.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
         }
 
         let pulse = 0.60f + 0.40f * (g.time * 4.0f).sin()
-        font.drawCentered(glowB, "CLICK OR PRESS ENTER TO PLAY", game.WORLD_W * 0.5f, 540.0f, 20.0f, m.rgba(0.35f, 1.0f, 0.84f, pulse), true)
+        font.drawCentered(glowB, "PRESS SPACE OR ENTER TO PLAY", game.WORLD_W * 0.5f, 508.0f, 20.0f, m.rgba(0.35f, 1.0f, 0.84f, pulse), true)
     } else if g.state == game.STATE_PAUSED {
-        alphaB.rect(390.0f, 225.0f, 500.0f, 255.0f, m.rgba(0.02f, 0.04f, 0.11f, 0.90f))
-        glowB.glowLine(390.0f, 225.0f, 890.0f, 225.0f, 2.0f, m.rgb(0.32f, 0.88f, 1.0f))
-        glowB.glowLine(390.0f, 480.0f, 890.0f, 480.0f, 2.0f, m.rgb(0.32f, 0.88f, 1.0f))
-        font.drawCentered(glowB, "PAUSED", game.WORLD_W * 0.5f, 265.0f, 40.0f, m.rgb(0.95f, 0.98f, 1.0f), true)
-        font.drawCentered(glowB, "P OR ESC : RESUME", game.WORLD_W * 0.5f, 342.0f, 16.0f, m.rgb(0.45f, 0.95f, 1.0f), false)
-        font.drawCentered(glowB, "R : RESTART RUN", game.WORLD_W * 0.5f, 378.0f, 16.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
-        font.drawCentered(glowB, "F : AUTO-FIRE   M : MUTE", game.WORLD_W * 0.5f, 422.0f, 13.0f, m.rgba(0.60f, 0.78f, 0.95f, 0.80f), false)
+        alphaB.rect(410.0f, 235.0f, 460.0f, 230.0f, m.rgba(0.02f, 0.04f, 0.11f, 0.90f))
+        glowB.glowLine(410.0f, 235.0f, 870.0f, 235.0f, 2.0f, m.rgb(0.32f, 0.88f, 1.0f))
+        glowB.glowLine(410.0f, 465.0f, 870.0f, 465.0f, 2.0f, m.rgb(0.32f, 0.88f, 1.0f))
+        font.drawCentered(glowB, "PAUSED", game.WORLD_W * 0.5f, 275.0f, 40.0f, m.rgb(0.95f, 0.98f, 1.0f), true)
+        font.drawCentered(glowB, "P OR ESC : RESUME", game.WORLD_W * 0.5f, 350.0f, 16.0f, m.rgb(0.45f, 0.95f, 1.0f), false)
+        font.drawCentered(glowB, "R : RESTART", game.WORLD_W * 0.5f, 392.0f, 16.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
     } else if g.state == game.STATE_GAMEOVER {
-        alphaB.rect(320.0f, 185.0f, 640.0f, 340.0f, m.rgba(0.04f, 0.03f, 0.09f, 0.90f))
-        glowB.glowLine(320.0f, 185.0f, 960.0f, 185.0f, 2.0f, m.rgb(1.0f, 0.32f, 0.44f))
-        glowB.glowLine(320.0f, 525.0f, 960.0f, 525.0f, 2.0f, m.rgb(1.0f, 0.32f, 0.44f))
-        font.drawCentered(glowB, "GAME OVER", game.WORLD_W * 0.5f, 224.0f, 44.0f, m.rgb(1.0f, 0.36f, 0.48f), true)
-        font.drawCentered(glowB, &("SCORE : " + g.score.toStr()), game.WORLD_W * 0.5f, 304.0f, 24.0f, m.rgb(1.0f, 1.0f, 1.0f), false)
-        font.drawCentered(glowB, &("BEST  : " + g.highScore.toStr()), game.WORLD_W * 0.5f, 346.0f, 19.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
-        font.drawCentered(glowB, &("WAVE  : " + g.wave.toStr()), game.WORLD_W * 0.5f, 384.0f, 17.0f, m.rgb(0.45f, 0.92f, 1.0f), false)
+        alphaB.rect(340.0f, 190.0f, 600.0f, 330.0f, m.rgba(0.04f, 0.03f, 0.09f, 0.90f))
+        glowB.glowLine(340.0f, 190.0f, 940.0f, 190.0f, 2.0f, m.rgb(1.0f, 0.32f, 0.44f))
+        glowB.glowLine(340.0f, 520.0f, 940.0f, 520.0f, 2.0f, m.rgb(1.0f, 0.32f, 0.44f))
+        font.drawCentered(glowB, "GAME OVER", game.WORLD_W * 0.5f, 228.0f, 44.0f, m.rgb(1.0f, 0.36f, 0.48f), true)
+        font.drawCentered(glowB, &("SCORE : " + g.score.toStr()), game.WORLD_W * 0.5f, 308.0f, 24.0f, m.rgb(1.0f, 1.0f, 1.0f), false)
+        font.drawCentered(glowB, &("BEST  : " + g.highScore.toStr()), game.WORLD_W * 0.5f, 350.0f, 19.0f, m.rgb(1.0f, 0.84f, 0.34f), false)
+        font.drawCentered(glowB, &("WAVE  : " + g.wave.toStr()), game.WORLD_W * 0.5f, 388.0f, 17.0f, m.rgb(0.45f, 0.92f, 1.0f), false)
         let pulse = 0.60f + 0.40f * (g.time * 4.0f).sin()
-        font.drawCentered(glowB, "CLICK OR PRESS R TO PLAY AGAIN", game.WORLD_W * 0.5f, 456.0f, 19.0f, m.rgba(0.35f, 1.0f, 0.84f, pulse), true)
-    }
-
-    // Custom glowing aim reticle during active gameplay
-    if g.state == game.STATE_PLAYING {
-        drawReticle(glowB, g.cursorX, g.cursorY, g.fireRecoil, g.time)
+        font.drawCentered(glowB, "PRESS SPACE TO PLAY AGAIN", game.WORLD_W * 0.5f, 456.0f, 19.0f, m.rgba(0.35f, 1.0f, 0.84f, pulse), true)
     }
 
     alphaB.flush(app, sdl.BLEND_ALPHA)

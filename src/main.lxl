@@ -52,12 +52,12 @@ fn runLoop(app: mut &sdl.App, smokeTest: bool, shotPath: &str, shotTitle: &str) 
     if smokeTest || len(shotPath) > 0 || len(shotTitle) > 0 { g.persistScore = false }
     var sfx = audio.newSynth()
     var alphaB = sdl.newBatch(4096)
-    var glowB = sdl.newBatch(24576)
+    var glowB = sdl.newBatch(16384)
 
     if len(shotTitle) > 0 {
         for k in 0..20 {
             let _k = k
-            g.update(0.016f, &inp, 640.0f, 360.0f, mut &sfx)
+            g.update(0.016f, &inp, mut &sfx)
         }
         let vp = render.computeViewport(inp.pxW, inp.pxH)
         render.renderFrame(app, &g, mut &alphaB, mut &glowB, vp, sfx.muted)
@@ -67,25 +67,23 @@ fn runLoop(app: mut &sdl.App, smokeTest: bool, shotPath: &str, shotTitle: &str) 
 
     if len(shotPath) > 0 {
         g.startRun(mut &sfx)
-        g.wave = 4
-        g.score = 14850
-        g.multiplier = 8
-        g.comboTimer = 3.8f
+        g.wave = 3
+        g.score = 1850
         g.queuePortal(game.EN_DRIFTER, m.vec2(300.0f, 220.0f))
-        g.queuePortal(game.EN_SEEKER, m.vec2(920.0f, 210.0f))
-        g.queuePortal(game.EN_SPLITTER, m.vec2(880.0f, 520.0f))
-        g.queuePortal(game.EN_LANCER, m.vec2(320.0f, 520.0f))
-        g.queuePortal(game.EN_SINGULARITY, m.vec2(980.0f, 360.0f))
-        inp.mouseLeft = true
-        inp.keysHeld[sdl.SC_D] = true
-        for k in 0..85 {
+        g.queuePortal(game.EN_CHASER, m.vec2(920.0f, 220.0f))
+        g.queuePortal(game.EN_SPLITTER, m.vec2(880.0f, 500.0f))
+        inp.keysHeld[sdl.SC_RIGHT] = true
+        inp.keysHeld[sdl.SC_UP] = true
+        inp.keysHeld[sdl.SC_SPACE] = true
+        for k in 0..75 {
             let _k = k
-            if k == 70 {
-                g.grid.applyImpulse(820.0f, 340.0f, 260.0f, 650.0f)
-                g.spawnBurst(820.0f, 340.0f, 36, 100.0f, 380.0f, m.rgb(1.0f, 0.78f, 0.16f), 0.7f)
-                g.addShockwave(820.0f, 340.0f, 150.0f, 4.5f, m.rgb(1.0f, 0.82f, 0.25f), false)
+            if k == 40 { inp.keysHeld[sdl.SC_RIGHT] = false }
+            if k == 62 {
+                g.grid.applyImpulse(820.0f, 340.0f, 220.0f, 520.0f)
+                g.spawnBurst(820.0f, 340.0f, 26, 90.0f, 320.0f, m.rgb(1.0f, 0.80f, 0.22f), 0.6f)
+                g.addShockwave(820.0f, 340.0f, 130.0f, 3.8f, m.rgb(1.0f, 0.82f, 0.28f))
             }
-            g.update(0.016f, &inp, 940.0f, 340.0f, mut &sfx)
+            g.update(0.016f, &inp, mut &sfx)
         }
         let vp = render.computeViewport(inp.pxW, inp.pxH)
         render.renderFrame(app, &g, mut &alphaB, mut &glowB, vp, sfx.muted)
@@ -98,7 +96,6 @@ fn runLoop(app: mut &sdl.App, smokeTest: bool, shotPath: &str, shotTitle: &str) 
     }
 
     var lastT = sdl.ticksSec()
-    var cursorHidden = false
     var frames = 0
 
     while !inp.quit {
@@ -113,33 +110,21 @@ fn runLoop(app: mut &sdl.App, smokeTest: bool, shotPath: &str, shotTitle: &str) 
         }
 
         let vp = render.computeViewport(inp.pxW, inp.pxH)
-        let wm = render.screenToWorld(vp, inp.mouseX, inp.mouseY)
 
-        // Sub-step simulation at <= 1/120s for ultra-stable spring grid & collision
         var rem = dt
         while rem > 0.0f {
             let step = min(rem, 1.0f / 120.0f)
-            g.update(step, &inp, wm.x, wm.y, mut &sfx)
-            // Only apply edge-triggered presses on the first substep
+            g.update(step, &inp, mut &sfx)
             inp.beginFrame()
             rem -= step
         }
 
-        // Hide OS cursor during active gameplay (we draw our glowing vector reticle)
-        let wantHidden = (g.state == game.STATE_PLAYING)
-        if wantHidden != cursorHidden {
-            app.setCursorVisible(!wantHidden)
-            cursorHidden = wantHidden
-        }
-
-        sfx.pump(&app)
-        render.renderFrame(&app, &g, mut &alphaB, mut &glowB, vp, sfx.muted)
+        sfx.pump(app)
+        render.renderFrame(app, &g, mut &alphaB, mut &glowB, vp, sfx.muted)
 
         frames += 1
         if smokeTest && frames >= 15 {
             break
         }
     }
-
-    if cursorHidden { app.setCursorVisible(true) }
 }
